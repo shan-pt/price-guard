@@ -33,6 +33,8 @@ pub const MAX_FEEDS: u32 = 8;
 pub const MAX_DECIMALS: u32 = 18;
 /// A feed timestamp may be at most this many seconds ahead of the ledger clock (clock skew).
 pub const MAX_FUTURE_SKEW_SECS: u64 = 60;
+/// Upper bound for `max_age_secs` (1 day), so staleness checks can't be switched off by config.
+pub const MAX_AGE_LIMIT_SECS: u64 = 86_400;
 
 const DAY_LEDGERS: u32 = 17_280; // ~5 s per ledger
 const INSTANCE_BUMP: u32 = 30 * DAY_LEDGERS;
@@ -110,12 +112,15 @@ pub struct GuardedPrice {
     pub sources_used: u32,
 }
 
-/// Why a price was refused (the numeric value of a [`GuardError`]) plus how many sources were usable.
+/// Why a price was refused (the numeric value of a [`GuardError`]).
+/// `fresh_sources` = readings that passed the freshness/validity checks (including outliers);
+/// `outliers` = how many of those were too far from the median.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Rejection {
     pub reason: u32,
-    pub usable_sources: u32,
+    pub fresh_sources: u32,
+    pub outliers: u32,
 }
 
 /// Result of [`PriceGuard::check`].
@@ -186,7 +191,8 @@ pub struct PriceRejected {
     #[topic]
     pub asset: Symbol,
     pub reason: u32,
-    pub usable_sources: u32,
+    pub fresh_sources: u32,
+    pub outliers: u32,
 }
 
 #[contractevent(topics = ["guard", "safe"])]
@@ -195,6 +201,8 @@ pub struct PriceSafe {
     #[topic]
     pub asset: Symbol,
     pub price: i128,
+    pub decimals: u32,
+    pub timestamp: u64,
     pub sources_used: u32,
 }
 
@@ -315,7 +323,35 @@ impl PriceGuard {
             return Err(GuardError::UnknownAsset);
         }
         env.storage().persistent().remove(&key);
+        bump_instance(&env);
         ConfigRemoved { asset: asset_id }.publish(&env);
+        Ok(())
+    }
+
+    /// Quick incident response: drop one oracle from an asset's feeds (e.g. an oracle that traps,
+    /// burns budget or was archived — those failures can't be caught, see SECURITY.md).
+    /// The remaining config must still be valid (`min_sources` <= remaining feeds).
+    pub fn remove_feed(env: Env, asset_id: Symbol, oracle: Address) -> Result<(), GuardError> {
+        read_admin(&env).require_auth();
+        let mut config = read_config(&env, &asset_id)?;
+        let idx = config
+            .feeds
+            .iter()
+            .position(|f| f.oracle == oracle)
+            .ok_or(GuardError::InvalidConfig)?;
+        config.feeds.remove(idx as u32);
+        validate_config(&config)?;
+        let key = DataKey::Asset(asset_id.clone());
+        env.storage().persistent().set(&key, &config);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, CONFIG_THRESHOLD, CONFIG_BUMP);
+        bump_instance(&env);
+        ConfigSet {
+            asset: asset_id,
+            feeds: config.feeds.len(),
+        }
+        .publish(&env);
         Ok(())
     }
 
@@ -327,10 +363,10 @@ impl PriceGuard {
 
     /// For consumer contracts: the guarded price, or an error (the whole call fails).
     pub fn price(env: Env, asset_id: Symbol) -> Result<GuardedPrice, GuardError> {
+        let config = read_config(&env, &asset_id)?;
         if is_paused(&env) {
             return Err(GuardError::Paused);
         }
-        let config = read_config(&env, &asset_id)?;
         evaluate(&env, &config).1
     }
 
@@ -339,33 +375,37 @@ impl PriceGuard {
     pub fn check(env: Env, asset_id: Symbol) -> Result<PriceCheck, GuardError> {
         let config = read_config(&env, &asset_id)?;
         let outcome = if is_paused(&env) {
-            Err((GuardError::Paused, 0))
+            Err((GuardError::Paused, 0, 0))
         } else {
             let (readings, result) = evaluate(&env, &config);
-            let usable = count_status(&readings, SourceStatus::Used)
-                + count_status(&readings, SourceStatus::Outlier);
-            result.map_err(|e| (e, usable))
+            let outliers = count_status(&readings, SourceStatus::Outlier);
+            let fresh = count_status(&readings, SourceStatus::Used) + outliers;
+            result.map_err(|e| (e, fresh, outliers))
         };
         Ok(match outcome {
             Ok(p) => {
                 PriceSafe {
                     asset: asset_id,
                     price: p.price,
+                    decimals: p.decimals,
+                    timestamp: p.timestamp,
                     sources_used: p.sources_used,
                 }
                 .publish(&env);
                 PriceCheck::Safe(p)
             }
-            Err((e, usable)) => {
+            Err((e, fresh, outliers)) => {
                 PriceRejected {
                     asset: asset_id,
                     reason: e as u32,
-                    usable_sources: usable,
+                    fresh_sources: fresh,
+                    outliers,
                 }
                 .publish(&env);
                 PriceCheck::Rejected(Rejection {
                     reason: e as u32,
-                    usable_sources: usable,
+                    fresh_sources: fresh,
+                    outliers,
                 })
             }
         })
@@ -412,6 +452,8 @@ fn read_config(env: &Env, asset_id: &Symbol) -> Result<AssetConfig, GuardError> 
     env.storage()
         .persistent()
         .extend_ttl(&key, CONFIG_THRESHOLD, CONFIG_BUMP);
+    // Reads keep the instance (admin, pause flag) alive too, not only admin writes.
+    bump_instance(env);
     Ok(config)
 }
 
@@ -420,7 +462,7 @@ fn validate_config(c: &AssetConfig) -> Result<(), GuardError> {
     let ok = (1..=MAX_FEEDS).contains(&n)
         && (1..=n).contains(&c.min_sources)
         && (1..=10_000).contains(&c.max_deviation_bps)
-        && c.max_age_secs >= 1
+        && (1..=MAX_AGE_LIMIT_SECS).contains(&c.max_age_secs)
         && c.decimals <= MAX_DECIMALS;
     if !ok {
         return Err(GuardError::InvalidConfig);
@@ -475,17 +517,19 @@ pub fn median(values: &mut [i128]) -> i128 {
     }
 }
 
-/// True if `p` is more than `max_bps` basis points away from `m` (m > 0). Overflow counts as "too far".
+/// True if `p` is more than `max_bps` basis points away from `m` (m > 0). Exact (no rounding):
+/// `|p - m| * 10000 > max_bps * m`. Overflow counts as "too far".
 pub fn deviates(p: i128, m: i128, max_bps: u32) -> bool {
     let diff = (p - m).abs();
-    match diff.checked_mul(10_000) {
-        Some(x) => x / m > max_bps as i128,
-        None => true,
+    match (diff.checked_mul(10_000), m.checked_mul(max_bps as i128)) {
+        (Some(lhs), Some(rhs)) => lhs > rhs,
+        _ => true,
     }
 }
 
-/// Read one feed. Any failure of the oracle call becomes `Missing` — a broken oracle never
-/// bricks the guard.
+/// Read one feed. A failing call (contract error, trap, wrong return type, not a contract)
+/// becomes `Missing`. NOT caught (the whole invocation fails): an oracle that exhausts the
+/// transaction budget, or whose instance/code has been archived. Use `remove_feed` for those.
 fn read_feed(env: &Env, feed: &Feed, config: &AssetConfig, now: u64) -> SourceReading {
     let mut r = SourceReading {
         oracle: feed.oracle.clone(),

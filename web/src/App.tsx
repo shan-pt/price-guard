@@ -114,7 +114,9 @@ export function App() {
           ) : (
             <>
               <div className="big">REJECTED · {REASONS[result.reason] ?? `code ${result.reason}`}</div>
-              <div>{result.usableSources} usable source(s)</div>
+              <div>
+                {result.freshSources} fresh source(s), {result.outliers} outlier(s)
+              </div>
             </>
           )}
         </section>

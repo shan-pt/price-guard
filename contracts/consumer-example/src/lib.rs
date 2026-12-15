@@ -47,15 +47,20 @@ impl LendingExample {
         env.storage().instance().set(&Key::Guard, &guard);
     }
 
-    /// Max amount (in quote units, scaled by the guard's decimals) that may be borrowed against
-    /// `collateral` units of `asset_id` at `ltv_bps` loan-to-value.
+    /// Max amount that may be borrowed against `collateral` of `asset_id` at `ltv_bps`
+    /// loan-to-value, in quote units with [`OUT_DECIMALS`] decimals.
+    ///
+    /// `collateral` is in the asset's smallest unit with `collateral_decimals` decimals
+    /// (e.g. stroops: 1 XLM = 10^7, so `collateral_decimals = 7`). The guard's own
+    /// `decimals` field is read on every call, so a config change can't silently rescale results.
     pub fn max_borrow(
         env: Env,
         asset_id: Symbol,
         collateral: i128,
+        collateral_decimals: u32,
         ltv_bps: u32,
     ) -> Result<i128, ConsumerError> {
-        if collateral < 0 || ltv_bps > 10_000 {
+        if collateral < 0 || ltv_bps > 10_000 || collateral_decimals > 18 {
             return Err(ConsumerError::InvalidInput);
         }
         let guard: Address = env
@@ -67,11 +72,28 @@ impl LendingExample {
             Ok(Ok(p)) => p,
             _ => return Err(ConsumerError::PriceRefused),
         };
-        collateral
+        if p.decimals > 18 {
+            return Err(ConsumerError::InvalidInput);
+        }
+        // value has (collateral_decimals + p.decimals) decimals → rescale to OUT_DECIMALS
+        let value = collateral
             .checked_mul(p.price)
             .and_then(|v| v.checked_mul(ltv_bps as i128))
             .map(|v| v / 10_000)
+            .ok_or(ConsumerError::Overflow)?;
+        rescale(value, collateral_decimals + p.decimals, OUT_DECIMALS)
             .ok_or(ConsumerError::Overflow)
+    }
+}
+
+/// Decimals of `max_borrow`'s result.
+pub const OUT_DECIMALS: u32 = 7;
+
+fn rescale(v: i128, from: u32, to: u32) -> Option<i128> {
+    if from >= to {
+        Some(v / 10i128.checked_pow(from - to)?)
+    } else {
+        v.checked_mul(10i128.checked_pow(to - from)?)
     }
 }
 
@@ -128,7 +150,7 @@ mod test {
         let (env, c, _) = setup(2_000_000); // both feeds 0.2 USD
                                             // 1000 XLM * 0.2 * 50 % = 100 (scaled 1e7)
         assert_eq!(
-            c.max_borrow(&Symbol::new(&env, "XLM"), &1000, &5000),
+            c.max_borrow(&Symbol::new(&env, "XLM"), &1000, &0, &5000),
             100 * 10_000_000 // 100.0000000 quote units
         );
     }
@@ -137,7 +159,7 @@ mod test {
     fn refuses_when_guard_refuses() {
         let (env, c, _) = setup(3_000_000); // feeds disagree by 50 %
         assert_eq!(
-            c.try_max_borrow(&Symbol::new(&env, "XLM"), &1000, &5000),
+            c.try_max_borrow(&Symbol::new(&env, "XLM"), &1000, &0, &5000),
             Err(Ok(ConsumerError::PriceRefused))
         );
     }
@@ -147,20 +169,31 @@ mod test {
         let (env, c, guard) = setup(2_000_000);
         guard.set_paused(&true);
         assert_eq!(
-            c.try_max_borrow(&Symbol::new(&env, "XLM"), &1000, &5000),
+            c.try_max_borrow(&Symbol::new(&env, "XLM"), &1000, &0, &5000),
             Err(Ok(ConsumerError::PriceRefused))
         );
+    }
+
+    #[test]
+    fn guard_decimals_change_does_not_rescale_result() {
+        let (env, c, guard) = setup(2_000_000);
+        let xlm = Symbol::new(&env, "XLM");
+        let before = c.max_borrow(&xlm, &(1000 * 10_000_000), &7, &5000);
+        let mut cfg = guard.get_asset(&xlm);
+        cfg.decimals = 14;
+        guard.set_asset(&xlm, &cfg);
+        assert_eq!(c.max_borrow(&xlm, &(1000 * 10_000_000), &7, &5000), before);
     }
 
     #[test]
     fn rejects_bad_input() {
         let (env, c, _) = setup(2_000_000);
         assert_eq!(
-            c.try_max_borrow(&Symbol::new(&env, "XLM"), &-1, &5000),
+            c.try_max_borrow(&Symbol::new(&env, "XLM"), &-1, &0, &5000),
             Err(Ok(ConsumerError::InvalidInput))
         );
         assert_eq!(
-            c.try_max_borrow(&Symbol::new(&env, "XLM"), &1, &10_001),
+            c.try_max_borrow(&Symbol::new(&env, "XLM"), &1, &0, &10_001),
             Err(Ok(ConsumerError::InvalidInput))
         );
     }

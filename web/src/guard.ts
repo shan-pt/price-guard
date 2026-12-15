@@ -33,7 +33,7 @@ export interface SourceReading {
 
 export type CheckResult =
   | { kind: "safe"; price: bigint; decimals: number; timestamp: bigint; sourcesUsed: number }
-  | { kind: "rejected"; reason: number; usableSources: number };
+  | { kind: "rejected"; reason: number; freshSources: number; outliers: number };
 
 export interface Config {
   rpcUrl: string;
@@ -92,7 +92,12 @@ export async function check(cfg: Config, asset: string): Promise<CheckResult> {
       sourcesUsed: Number(v.sources_used),
     };
   }
-  return { kind: "rejected", reason: Number(v.reason), usableSources: Number(v.usable_sources) };
+  return {
+    kind: "rejected",
+    reason: Number(v.reason),
+    freshSources: Number(v.fresh_sources),
+    outliers: Number(v.outliers),
+  };
 }
 
 export interface RejectedEvent {
@@ -103,23 +108,26 @@ export interface RejectedEvent {
   txHash: string;
 }
 
-/** Recent `guard/rejected` events (only those sent as real transactions are on-chain). */
-export async function recentRejections(cfg: Config): Promise<RejectedEvent[]> {
+/** Most recent `guard/rejected` events (only those sent as real transactions are on-chain).
+ *  getEvents reads forward from startLedger, so page through to the end and keep the newest. */
+export async function recentRejections(cfg: Config, keep = 50): Promise<RejectedEvent[]> {
   const server = new rpc.Server(cfg.rpcUrl, { allowHttp: cfg.rpcUrl.startsWith("http://localhost") });
   const latest = await server.getLatestLedger();
-  const startLedger = Math.max(1, latest.sequence - 100_000); // RPC keeps only a recent window
-  const res = await server.getEvents({
-    startLedger,
-    filters: [
-      {
-        type: "contract",
-        contractIds: [cfg.guardId],
-        topics: [[sym("guard").toXDR("base64"), sym("rejected").toXDR("base64"), "*"]],
-      },
-    ],
-    limit: 50,
-  });
-  return res.events
+  const filters: rpc.Api.EventFilter[] = [
+    {
+      type: "contract",
+      contractIds: [cfg.guardId],
+      topics: [[sym("guard").toXDR("base64"), sym("rejected").toXDR("base64"), "*"]],
+    },
+  ];
+  let all: rpc.Api.EventResponse[] = [];
+  let res = await server.getEvents({ startLedger: Math.max(1, latest.sequence - 17_280), filters, limit: 200 });
+  for (let page = 0; page < 20; page++) {
+    all = all.concat(res.events).slice(-keep);
+    if (res.events.length < 200) break;
+    res = await server.getEvents({ cursor: res.cursor, filters, limit: 200 });
+  }
+  return all
     .map((e) => {
       const data = scValToNative(e.value) as Record<string, unknown>;
       return {

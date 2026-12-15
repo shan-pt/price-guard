@@ -94,6 +94,9 @@ fn deviation_math() {
     assert!(deviates(103, 100, 200));
     assert!(deviates(97, 100, 200));
     assert!(deviates(i128::MAX, 1, 200)); // overflow counts as deviating
+                                          // exact, no rounding: 2.0099 % must NOT pass a 2 % limit
+    assert!(deviates(1_020_099, 1_000_000, 200));
+    assert!(!deviates(1_020_000, 1_000_000, 200));
 }
 
 // ---------------- happy path ----------------
@@ -281,7 +284,8 @@ fn check_returns_rejected_and_emits_event() {
         r,
         PriceCheck::Rejected(Rejection {
             reason: GuardError::Deviation as u32,
-            usable_sources: 2
+            fresh_sources: 2,
+            outliers: 2
         })
     );
     let events = s.env.events().all();
@@ -314,7 +318,8 @@ fn pause_refuses_everything() {
         s.guard.check(&s.xlm),
         PriceCheck::Rejected(Rejection {
             reason: GuardError::Paused as u32,
-            usable_sources: 0
+            fresh_sources: 0,
+            outliers: 0
         })
     );
     s.guard.set_paused(&false);
@@ -483,4 +488,94 @@ fn two_step_admin_transfer() {
         s.guard.try_accept_admin(),
         Err(Ok(GuardError::NoPendingAdmin))
     );
+}
+
+// ---------------- added after independent review (2026-12-15) ----------------
+
+#[test]
+fn rejection_counts_fresh_and_outliers_in_drop_mode() {
+    // 3 feeds, min 3, drop mode, one outlier → NotEnoughSources with 3 fresh, 1 outlier
+    let s = setup(&[1_000_0000, 1_001_0000, 1_500_0000]);
+    s.guard.set_asset(&s.xlm, &config(&s, 3, true));
+    assert_eq!(
+        s.guard.check(&s.xlm),
+        PriceCheck::Rejected(Rejection {
+            reason: GuardError::NotEnoughSources as u32,
+            fresh_sources: 3,
+            outliers: 1
+        })
+    );
+}
+
+#[test]
+fn max_age_is_capped() {
+    let s = setup(&[1, 1]);
+    let mut c = config(&s, 1, false);
+    c.max_age_secs = MAX_AGE_LIMIT_SECS + 1;
+    assert_eq!(
+        s.guard.try_set_asset(&s.xlm, &c),
+        Err(Ok(GuardError::InvalidConfig))
+    );
+    c.max_age_secs = MAX_AGE_LIMIT_SECS;
+    assert_eq!(s.guard.try_set_asset(&s.xlm, &c), Ok(Ok(())));
+}
+
+#[test]
+fn unknown_asset_wins_over_pause_in_both_paths() {
+    let s = setup(&[1]);
+    s.guard.set_paused(&true);
+    let btc = Symbol::new(&s.env, "BTC");
+    assert_eq!(s.guard.try_price(&btc), Err(Ok(GuardError::UnknownAsset)));
+    assert_eq!(s.guard.try_check(&btc), Err(Ok(GuardError::UnknownAsset)));
+}
+
+#[test]
+fn remove_feed_for_incident_response() {
+    let s = setup(&[1_000_0000, 1_000_0000, 1_000_0000]);
+    s.guard.set_asset(&s.xlm, &config(&s, 2, false));
+    s.guard.remove_feed(&s.xlm, &s.oracles[2].address);
+    let c = s.guard.get_asset(&s.xlm);
+    assert_eq!(c.feeds.len(), 2);
+    assert!(c.feeds.iter().all(|f| f.oracle != s.oracles[2].address));
+    assert_eq!(s.guard.price(&s.xlm).sources_used, 2);
+    // unknown oracle
+    assert_eq!(
+        s.guard.try_remove_feed(&s.xlm, &Address::generate(&s.env)),
+        Err(Ok(GuardError::InvalidConfig))
+    );
+    // would leave fewer feeds than min_sources
+    assert_eq!(
+        s.guard.try_remove_feed(&s.xlm, &s.oracles[1].address),
+        Err(Ok(GuardError::InvalidConfig))
+    );
+}
+
+#[test]
+#[should_panic]
+fn remove_feed_without_auth_fails() {
+    let s = setup(&[1_000_0000, 1_000_0000]);
+    s.guard.set_asset(&s.xlm, &config(&s, 1, false));
+    s.env.set_auths(&[]);
+    s.guard.remove_feed(&s.xlm, &s.oracles[1].address);
+}
+
+#[test]
+fn reads_extend_instance_ttl() {
+    use soroban_sdk::testutils::storage::Instance as _;
+    let s = setup(&[1_000_0000]);
+    s.guard.set_asset(&s.xlm, &config(&s, 1, false));
+    // advance ~20 days: below the bump threshold, so the next read must extend the TTL
+    s.env.ledger().with_mut(|l| {
+        l.sequence_number += 20 * 17_280;
+        l.timestamp += 20 * 86_400;
+    });
+    s.oracles[0].set_price(&masset(&s.env), &1_000_0000, &(NOW + 20 * 86_400));
+    let before = s
+        .env
+        .as_contract(&s.guard.address, || s.env.storage().instance().get_ttl());
+    s.guard.price(&s.xlm);
+    let after = s
+        .env
+        .as_contract(&s.guard.address, || s.env.storage().instance().get_ttl());
+    assert!(after > before, "before {before}, after {after}");
 }
