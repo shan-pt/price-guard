@@ -23,6 +23,8 @@ use soroban_sdk::{
 };
 
 #[cfg(test)]
+mod proptests;
+#[cfg(test)]
 mod test;
 
 /// Maximum number of feeds per asset (bounds gas and keeps the median on a fixed-size array).
@@ -415,12 +417,9 @@ fn read_config(env: &Env, asset_id: &Symbol) -> Result<AssetConfig, GuardError> 
 
 fn validate_config(c: &AssetConfig) -> Result<(), GuardError> {
     let n = c.feeds.len();
-    let ok = n >= 1
-        && n <= MAX_FEEDS
-        && c.min_sources >= 1
-        && c.min_sources <= n
-        && c.max_deviation_bps >= 1
-        && c.max_deviation_bps <= 10_000
+    let ok = (1..=MAX_FEEDS).contains(&n)
+        && (1..=n).contains(&c.min_sources)
+        && (1..=10_000).contains(&c.max_deviation_bps)
         && c.max_age_secs >= 1
         && c.decimals <= MAX_DECIMALS;
     if !ok {

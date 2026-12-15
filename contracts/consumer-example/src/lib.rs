@@ -129,7 +129,7 @@ mod test {
                                             // 1000 XLM * 0.2 * 50 % = 100 (scaled 1e7)
         assert_eq!(
             c.max_borrow(&Symbol::new(&env, "XLM"), &1000, &5000),
-            100 * 10_000_000 / 1
+            100 * 10_000_000 // 100.0000000 quote units
         );
     }
 

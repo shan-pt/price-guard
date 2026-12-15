@@ -1,4 +1,6 @@
 #![cfg(test)]
+// Prices are written with the underscore at the 7-decimal point: 1_000_0000 = 1.0000000
+#![allow(clippy::inconsistent_digit_grouping)]
 extern crate std;
 
 use super::*;
