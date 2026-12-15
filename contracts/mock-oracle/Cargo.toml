@@ -1,0 +1,17 @@
+[package]
+name = "mock-oracle"
+description = "TEST/DEMO ONLY: SEP-40-style oracle whose price and timestamp an admin can set."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
