@@ -1,0 +1,22 @@
+Chainlink Data Feeds on Stellar — notes saved 2026-12-16.
+Sources (official Chainlink):
+  https://docs.chain.link/data-feeds/stellar
+  https://docs.chain.link/data-feeds/stellar/using-data-feeds-on-chain
+  https://github.com/smartcontractkit/chainlink-stellar/blob/main/contracts/common/interfaces/src/data_feeds_proxy.rs (read as text)
+
+Testnet proxy contract: CBUF6IADAWPWIDWRTHJNINKXHG2UTIQ6TU2F2HRAXWAI7OT3KJPKK6O4
+Mainnet proxy (do NOT use): CDQBHEUGLDHMSUHG4IH33RJBUTMNCZOT4JIAQR4WZFRDZW6DR6S32ZLZ
+Known testnet data_id: BTC/USD = 01a0b4d920000332000000000000000000000000000000000000000000000000 (BytesN<32>, hex)
+XLM/USD data_id: NOT found (addresses page did not render). Plan demo asset = BTC/USD.
+
+Read-only interface (subset to declare with #[contractclient] in our adapter; write our own copy, do not vendor their crate):
+  fn latest_round(env, data_id: BytesN<32>, decimals: u32) -> Result<Round, ProxyReadError>
+  fn get_round(env, data_id: BytesN<32>, round_id: u64, decimals: u32) -> Result<Round, ProxyReadError>
+  fn decimals(env, data_id: BytesN<32>) -> Result<u32, ProxyReadError>
+  fn description(env, data_id: BytesN<32>) -> Result<String, ProxyReadError>
+  fn get_min_decimals(env, data_id: BytesN<32>) -> u32
+  #[contracttype] struct Round { answer: I256, round_id: u64, timestamp: u64 }
+  #[contracterror] enum ProxyReadError { NoDataPresent = 50, InvalidDecimals = 51, RoundsToZero = 52 }
+  (docs also mention FeedFrozen; not in the interface file we read)
+Units: timestamp = Unix SECONDS. Feeds stored at 18 decimals; pass decimals=18. answer is I256 -> must convert to i128 safely
+  (reject if out of range or <= 0).
