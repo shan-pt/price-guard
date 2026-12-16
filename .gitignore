@@ -5,3 +5,5 @@ dist/
 .stellar/
 *.wasm
 test_snapshots/
+video/src/.build/
+video/preview-*.png

@@ -67,6 +67,7 @@ contracts/
   price-guard/        main contract (src/lib.rs), unit tests (src/test.rs), property tests (src/proptests.rs)
   consumer-example/   "max borrow" check for a lending app; refuses when the guard refuses
   mock-oracle/        TEST/DEMO ONLY: SEP-40 oracle whose price, time, decimals and outage can be set
+video/                75 s captioned concept explainer (video/README.md)
 web/                  read-only dashboard (Vite + React + TypeScript, @stellar/stellar-sdk), no wallet
 scripts/              deploy.sh, refresh-mocks.sh (testnet only)
 ```

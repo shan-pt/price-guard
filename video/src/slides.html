@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Price Guard explainer slides</title>
+<style>
+  :root { --bg:#0d1420; --panel:#162133; --ink:#eef2f7; --mute:#93a3b8; --ok:#3fc98a; --bad:#ff6b6b; --warn:#f2b84b; --acc:#7aa7ff; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { width:1920px; height:1080px; background:var(--bg); color:var(--ink);
+    font-family: "DejaVu Sans", "Liberation Sans", Arial, sans-serif; overflow:hidden; }
+  .slide { display:none; position:absolute; inset:0; padding:110px 140px 230px; }
+  .slide.on { display:flex; flex-direction:column; gap:40px; }
+  h1 { font-size:110px; letter-spacing:-2px; }
+  h2 { font-size:68px; }
+  p.lead { font-size:44px; color:var(--mute); line-height:1.35; max-width:1500px; }
+  .tag { font-size:30px; color:var(--acc); text-transform:uppercase; letter-spacing:4px; }
+  .cap { position:absolute; left:0; right:0; bottom:0; height:170px; background:rgba(0,0,0,.72);
+    display:flex; align-items:center; justify-content:center; padding:0 120px; text-align:center;
+    font-size:40px; line-height:1.3; }
+  .row { display:flex; gap:36px; align-items:center; }
+  .box { background:var(--panel); border-radius:22px; padding:30px 38px; font-size:36px; line-height:1.35; }
+  .arrow { font-size:60px; color:var(--mute); }
+  .ok { color:var(--ok); } .bad { color:var(--bad); } .warn { color:var(--warn); }
+  table { border-collapse:collapse; font-size:38px; }
+  td,th { padding:16px 34px; text-align:left; border-bottom:2px solid #24324a; }
+  th { color:var(--mute); font-weight:normal; }
+  code { font-family:"DejaVu Sans Mono", monospace; color:var(--acc); }
+  .steps { display:grid; grid-template-columns:repeat(3, 1fr); gap:28px; }
+  .steps .box b { display:block; font-size:30px; color:var(--acc); margin-bottom:8px; }
+  .note { font-size:28px; color:var(--warn); }
+  ul { font-size:42px; line-height:1.6; padding-left:50px; }
+</style>
+</head>
+<body>
+
+<section class="slide" id="s1">
+  <div class="tag">Soroban · testnet</div>
+  <h1>Price Guard</h1>
+  <p class="lead">One shared contract that turns several oracle feeds into one price you can act on, or a clear refusal.</p>
+  <div class="cap">Price Guard: one price you can act on, or a clear refusal.</div>
+</section>
+
+<section class="slide" id="s2">
+  <div class="tag">The problem</div>
+  <h2>Apps that move money trust one price feed</h2>
+  <div class="row">
+    <div class="box">Lending pool<br><span style="color:var(--mute)">liquidations, borrowing</span></div>
+    <div class="arrow">←</div>
+    <div class="box">One oracle<br><span class="bad">stale? broken? manipulated?</span></div>
+  </div>
+  <p class="lead">Each app wires up its own feed and its own staleness checks, or forgets them. One bad price can drain a pool.</p>
+  <div class="cap">Lending, liquidations and minting all depend on one price. One stale or manipulated feed can drain a pool.</div>
+</section>
+
+<section class="slide" id="s3">
+  <div class="tag">How it works</div>
+  <h2>For every asset, on every read</h2>
+  <div class="steps">
+    <div class="box"><b>1 · Read</b>up to 8 SEP-40 oracles</div>
+    <div class="box"><b>2 · Normalise</b>one decimal scale, seconds</div>
+    <div class="box"><b>3 · Drop</b>missing, stale, future, non-positive</div>
+    <div class="box"><b>4 · Quorum</b>at least <code>min_sources</code></div>
+    <div class="box"><b>5 · Median</b>then check deviation</div>
+    <div class="box"><b>6 · Answer</b>price, or a reason</div>
+  </div>
+  <div class="cap">Price Guard reads several oracles, drops bad readings, needs a quorum, takes the median and checks how far each source strays.</div>
+</section>
+
+<section class="slide" id="s4">
+  <div class="tag">Example · illustration with made-up numbers, not on-chain data</div>
+  <h2>One feed jumps 50 %</h2>
+  <table>
+    <tr><th>Feed</th><th>Price</th><th>Age</th><th>Result</th></tr>
+    <tr><td>Oracle A</td><td>0.1012</td><td>40 s</td><td class="ok">used</td></tr>
+    <tr><td>Oracle B</td><td>0.1009</td><td>55 s</td><td class="ok">used</td></tr>
+    <tr><td>Oracle C</td><td>0.1520</td><td>30 s</td><td class="bad">outlier (&gt; 2 %)</td></tr>
+  </table>
+  <p class="lead"><b class="bad">Strict mode:</b> refuse the price. &nbsp; <b class="warn">Drop mode:</b> drop C, use A + B if the quorum still holds.</p>
+  <div class="cap">If one feed disagrees, strict mode refuses the price. Drop mode removes the outlier, but only if enough sources remain.</div>
+</section>
+
+<section class="slide" id="s5">
+  <div class="tag">Three ways to read</div>
+  <table>
+    <tr><th>Call</th><th>For</th><th>Behaviour</th></tr>
+    <tr><td><code>price(asset)</code></td><td>consumer contracts</td><td>checked price, or an error</td></tr>
+    <tr><td><code>check(asset)</code></td><td>dashboards, keepers</td><td>Safe or Rejected + event:<br>a public record of refusals</td></tr>
+    <tr><td><code>inspect(asset)</code></td><td>debugging, UI</td><td>every reading and why</td></tr>
+  </table>
+  <div class="cap">Contracts call price(). check() leaves a public on-chain record of refused prices. inspect() shows why each source was used or dropped.</div>
+</section>
+
+<section class="slide" id="s6">
+  <div class="tag">Integration</div>
+  <h2>One cross-contract call</h2>
+  <div class="box" style="font-family:'DejaVu Sans Mono',monospace;font-size:34px;line-height:1.6">
+    let p = match PriceGuardClient::new(&amp;env, &amp;guard).try_price(&amp;asset_id) {<br>
+    &nbsp;&nbsp;Ok(Ok(p)) =&gt; p,<br>
+    &nbsp;&nbsp;_ =&gt; return Err(ConsumerError::PriceRefused),<br>
+    };<br>
+    <span style="color:var(--mute)">// value = collateral × price × LTV (checked math)</span>
+  </div>
+  <p class="lead">The included lending example cannot borrow against a bad price.</p>
+  <div class="cap">Integrating is one call. While the guard refuses, the example lending contract refuses too.</div>
+</section>
+
+<section class="slide" id="s7">
+  <div class="tag">Safety</div>
+  <ul>
+    <li>42 tests, incl. property tests: price always within fresh readings</li>
+    <li>Two-step admin transfer, pause, per-feed removal</li>
+    <li>Testnet only · read-only dashboard, no wallet</li>
+    <li>Known limitations in <code>SECURITY.md</code> · prior art: <code>safe-oracle</code></li>
+  </ul>
+  <div class="cap">42 tests including property tests, careful admin controls, testnet only, and an honest list of limitations.</div>
+</section>
+
+<section class="slide" id="s8">
+  <div class="tag">Price Guard · open source</div>
+  <h1 style="font-size:90px">A price you can act on,<br>or a clear refusal.</h1>
+  <p class="note">Concept explainer. The live testnet demo is recorded separately.</p>
+  <div class="cap">Price Guard</div>
+</section>
+
+<script>
+  const id = new URLSearchParams(location.search).get('s') || 's1';
+  document.getElementById(id).classList.add('on');
+</script>
+</body>
+</html>
