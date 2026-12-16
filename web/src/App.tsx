@@ -6,6 +6,7 @@ import {
   Config,
   formatPrice,
   inspect,
+  KINDS,
   REASONS,
   recentRejections,
   RejectedEvent,
@@ -19,7 +20,7 @@ const cfg: Config = {
   passphrase: env.VITE_NETWORK_PASSPHRASE ?? Networks.TESTNET,
   guardId: env.VITE_GUARD_ID ?? "",
 };
-const assets: string[] = (env.VITE_ASSETS ?? "XLM")
+const assets: string[] = (env.VITE_ASSETS ?? "BTC_DEMO")
   .split(",")
   .map((s: string) => s.trim())
   .filter(Boolean);
@@ -28,7 +29,7 @@ const configured = cfg.rpcUrl !== "" && /^C[A-Z2-7]{55}$/.test(cfg.guardId);
 const short = (a: string) => (a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a);
 
 export function App() {
-  const [asset, setAsset] = useState(assets[0] ?? "XLM");
+  const [asset, setAsset] = useState(assets[0] ?? "BTC_DEMO");
   const [rows, setRows] = useState<SourceReading[] | null>(null);
   const [result, setResult] = useState<CheckResult | null>(null);
   const [events, setEvents] = useState<RejectedEvent[]>([]);
@@ -127,6 +128,7 @@ export function App() {
           <thead>
             <tr>
               <th>Oracle</th>
+              <th>Interface</th>
               <th>Status</th>
               <th>Raw</th>
               <th>Normalised</th>
@@ -139,6 +141,7 @@ export function App() {
                 <td>
                   <code title={r.oracle}>{short(r.oracle)}</code>
                 </td>
+                <td>{KINDS[r.kind] ?? r.kind}</td>
                 <td className={r.status === 0 ? "ok" : "bad"}>{STATUS[r.status] ?? r.status}</td>
                 <td>{r.rawPrice === 0n ? "—" : r.rawPrice.toString()}</td>
                 <td>{r.price === 0n ? "—" : formatPrice(r.price, decimals)}</td>

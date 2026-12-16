@@ -50,7 +50,7 @@ fn config(s: &Setup, min_sources: u32, drop_outliers: bool) -> AssetConfig {
     for o in &s.oracles {
         feeds.push_back(Feed {
             oracle: o.address.clone(),
-            asset: Asset::Other(Symbol::new(&s.env, "XLM")),
+            source: Source::Sep40(Asset::Other(Symbol::new(&s.env, "XLM"))),
             timestamp_ms: false,
         });
     }
@@ -207,7 +207,7 @@ fn oracle_without_price_for_asset_is_missing() {
     let s = setup(&[1_000_0000, 1_000_0000]);
     let mut c = config(&s, 1, false);
     let mut f = c.feeds.get(0).unwrap();
-    f.asset = Asset::Other(Symbol::new(&s.env, "BTC"));
+    f.source = Source::Sep40(Asset::Other(Symbol::new(&s.env, "BTC")));
     c.feeds.set(0, f);
     s.guard.set_asset(&s.xlm, &c);
     assert_eq!(
@@ -223,7 +223,7 @@ fn non_contract_address_is_missing() {
     let mut c = config(&s, 1, false);
     c.feeds.push_back(Feed {
         oracle: Address::generate(&s.env), // not a deployed contract
-        asset: Asset::Other(Symbol::new(&s.env, "XLM")),
+        source: Source::Sep40(Asset::Other(Symbol::new(&s.env, "XLM"))),
         timestamp_ms: false,
     });
     s.guard.set_asset(&s.xlm, &c);
@@ -396,7 +396,7 @@ fn rejects_invalid_configs() {
     for _ in 0..MAX_FEEDS {
         c.feeds.push_back(Feed {
             oracle: Address::generate(&s.env),
-            asset: Asset::Other(Symbol::new(&s.env, "XLM")),
+            source: Source::Sep40(Asset::Other(Symbol::new(&s.env, "XLM"))),
             timestamp_ms: false,
         });
     }
@@ -449,7 +449,7 @@ fn set_asset_without_auth_fails() {
                 &env,
                 Feed {
                     oracle: o,
-                    asset: Asset::Other(Symbol::new(&env, "XLM")),
+                    source: Source::Sep40(Asset::Other(Symbol::new(&env, "XLM"))),
                     timestamp_ms: false,
                 },
             ],

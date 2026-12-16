@@ -1,0 +1,17 @@
+[package]
+name = "mock-chainlink"
+description = "TEST/DEMO ONLY: Chainlink Data Feeds proxy look-alike (latest_round) whose rounds an admin can set."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }

@@ -1296,7 +1296,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "mock-chainlink"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "mock-oracle"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "mock-redstone"
 version = "0.1.0"
 dependencies = [
  "soroban-sdk",
@@ -1452,7 +1466,9 @@ dependencies = [
 name = "price-guard"
 version = "0.1.0"
 dependencies = [
+ "mock-chainlink",
  "mock-oracle",
+ "mock-redstone",
  "proptest",
  "soroban-sdk",
 ]

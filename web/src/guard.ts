@@ -12,6 +12,9 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 
+// Oracle interface of each reading (SourceReading.kind in the contract).
+export const KINDS = ["SEP-40 (Reflector-style)", "Chainlink", "RedStone"] as const;
+
 export const STATUS = ["Used", "Missing", "Stale", "Future timestamp", "Invalid", "Outlier"] as const;
 
 export const REASONS: Record<number, string> = {
@@ -25,6 +28,7 @@ export const REASONS: Record<number, string> = {
 
 export interface SourceReading {
   oracle: string;
+  kind: number;
   status: number;
   rawPrice: bigint;
   price: bigint;
@@ -73,6 +77,7 @@ export async function inspect(cfg: Config, asset: string): Promise<SourceReading
   const rows = (await simulate(cfg, "inspect", [sym(asset)])) as Array<Record<string, unknown>>;
   return rows.map((r) => ({
     oracle: String(r.oracle),
+    kind: Number(r.kind),
     status: Number(r.status),
     rawPrice: BigInt(r.raw_price as bigint),
     price: BigInt(r.price as bigint),

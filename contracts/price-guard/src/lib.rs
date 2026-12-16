@@ -3,8 +3,11 @@
 //! A shared Soroban contract that turns several oracle feeds into ONE price you can act on — or a
 //! clear refusal.
 //!
-//! For each configured asset it reads up to [`MAX_FEEDS`] SEP-40 oracles (Reflector-style
-//! `lastprice` / `decimals`), normalises every answer to one decimal scale and to seconds, drops
+//! For each configured asset it reads up to [`MAX_FEEDS`] oracle feeds that speak DIFFERENT
+//! interfaces — SEP-40 (Reflector-style `lastprice` / `decimals`), Chainlink Data Feeds
+//! (`latest_round(data_id, decimals)`, `I256` answer) and RedStone per-asset price feeds
+//! (`read_price_and_timestamp`, `U256` price, ms timestamps) — normalises every answer to one
+//! decimal scale and to seconds, drops
 //! answers that are missing, failing, stale, from the future or non-positive, takes the median, and
 //! then either rejects or drops sources that deviate too far from that median.
 //!
@@ -19,13 +22,16 @@
 #![no_std]
 
 use soroban_sdk::{
-    contract, contracterror, contractevent, contractimpl, contracttype, Address, Env, Symbol, Vec,
+    contract, contracterror, contractevent, contractimpl, contracttype, Address, BytesN, Env,
+    Symbol, Vec, I256, U256,
 };
 
 #[cfg(test)]
 mod proptests;
 #[cfg(test)]
 mod test;
+#[cfg(test)]
+mod test_multi;
 
 /// Maximum number of feeds per asset (bounds gas and keeps the median on a fixed-size array).
 pub const MAX_FEEDS: u32 = 8;
@@ -68,18 +74,68 @@ pub trait Sep40 {
 }
 
 // ------------------------------------------------------------------------------------------
+// Chainlink Data Feeds proxy on Stellar (read-only subset). Field names match Chainlink's
+// `Round` struct, so values decode identically. Source: chainlink-stellar
+// `contracts/common/interfaces/src/data_feeds_proxy.rs`. Answers are `I256`, timestamps seconds.
+// ------------------------------------------------------------------------------------------
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ChainlinkRound {
+    pub answer: I256,
+    pub round_id: u64,
+    pub timestamp: u64,
+}
+
+#[allow(dead_code)]
+#[soroban_sdk::contractclient(name = "ChainlinkProxyClient")]
+pub trait ChainlinkProxy {
+    fn latest_round(env: Env, data_id: BytesN<32>, decimals: u32) -> ChainlinkRound;
+}
+
+/// Precision we request from Chainlink (feeds are stored at 18 decimals).
+pub const CHAINLINK_DECIMALS: u32 = 18;
+
+// ------------------------------------------------------------------------------------------
+// RedStone per-asset price feed on Stellar (read-only subset). Source: redstone-oracles-monorepo
+// `packages/stellar-connector/stellar/contracts/redstone-price-feed`. Price is `U256`;
+// the timestamp is RedStone's package timestamp in MILLISECONDS (set `timestamp_ms: true`).
+// ------------------------------------------------------------------------------------------
+
+#[allow(dead_code)]
+#[soroban_sdk::contractclient(name = "RedStoneFeedClient")]
+pub trait RedStoneFeed {
+    fn read_price_and_timestamp(env: Env) -> (U256, u64);
+    fn decimals(env: Env) -> u64;
+}
+
+// ------------------------------------------------------------------------------------------
 // Types
 // ------------------------------------------------------------------------------------------
+
+/// Which oracle interface a feed speaks, plus what that interface needs to find the asset.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Source {
+    /// SEP-40 oracle (Reflector, RedStone's SEP-40 contract, ...): how THAT oracle names the asset,
+    /// e.g. `Other("BTC")` or `Stellar(<SAC address>)`.
+    Sep40(Asset),
+    /// Chainlink Data Feeds proxy: the 32-byte feed ID (`data_id`).
+    Chainlink(BytesN<32>),
+    /// RedStone per-asset price feed contract (one contract per asset, no argument).
+    RedStone,
+}
 
 /// One oracle feed for an asset.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Feed {
-    /// The SEP-40 oracle contract.
+    /// The oracle contract.
     pub oracle: Address,
-    /// How THAT oracle names the asset (e.g. `Other("XLM")` or `Stellar(<SAC address>)`).
-    pub asset: Asset,
-    /// `true` if this oracle reports timestamps in milliseconds instead of seconds.
+    /// Interface + asset key for that oracle.
+    pub source: Source,
+    /// `true` if this oracle reports timestamps in milliseconds instead of seconds
+    /// (RedStone: `true`; Reflector and Chainlink: `false`).
     pub timestamp_ms: bool,
 }
 
@@ -147,10 +203,17 @@ pub enum SourceStatus {
     Outlier = 5,
 }
 
+/// Interface of a reading's oracle: 0 = SEP-40, 1 = Chainlink, 2 = RedStone.
+pub const KIND_SEP40: u32 = 0;
+pub const KIND_CHAINLINK: u32 = 1;
+pub const KIND_REDSTONE: u32 = 2;
+
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SourceReading {
     pub oracle: Address,
+    /// [`KIND_SEP40`], [`KIND_CHAINLINK`] or [`KIND_REDSTONE`] (for dashboards).
+    pub kind: u32,
     pub status: SourceStatus,
     /// Price as reported by the oracle (0 if missing).
     pub raw_price: i128,
@@ -527,31 +590,96 @@ pub fn deviates(p: i128, m: i128, max_bps: u32) -> bool {
     }
 }
 
-/// Read one feed. A failing call (contract error, trap, wrong return type, not a contract)
-/// becomes `Missing`. NOT caught (the whole invocation fails): an oracle that exhausts the
-/// transaction budget, or whose instance/code has been archived. Use `remove_feed` for those.
+/// A raw answer from any oracle interface, before the common checks.
+struct RawAnswer {
+    /// `None` if the reported value does not fit in a positive-capable i128 (treated as Invalid).
+    price: Option<i128>,
+    decimals: u32,
+    timestamp: u64,
+}
+
+/// Ask the feed's oracle in ITS interface. `None` = the call failed / no data (→ `Missing`).
+/// Every call uses `try_`, so an oracle that returns an error, traps or returns the wrong type
+/// can't break the guard.
+fn fetch(env: &Env, feed: &Feed) -> Option<RawAnswer> {
+    match &feed.source {
+        Source::Sep40(asset) => {
+            let client = Sep40Client::new(env, &feed.oracle);
+            let data = match client.try_lastprice(asset) {
+                Ok(Ok(Some(d))) => d,
+                _ => return None,
+            };
+            let dec = match client.try_decimals() {
+                Ok(Ok(d)) => d,
+                _ => return None,
+            };
+            Some(RawAnswer {
+                price: Some(data.price),
+                decimals: dec,
+                timestamp: data.timestamp,
+            })
+        }
+        Source::Chainlink(data_id) => {
+            let client = ChainlinkProxyClient::new(env, &feed.oracle);
+            let round = match client.try_latest_round(data_id, &CHAINLINK_DECIMALS) {
+                Ok(Ok(r)) => r,
+                _ => return None,
+            };
+            Some(RawAnswer {
+                price: round.answer.to_i128(),
+                decimals: CHAINLINK_DECIMALS,
+                timestamp: round.timestamp,
+            })
+        }
+        Source::RedStone => {
+            let client = RedStoneFeedClient::new(env, &feed.oracle);
+            let (price, ts) = match client.try_read_price_and_timestamp() {
+                Ok(Ok(v)) => v,
+                _ => return None,
+            };
+            let dec = match client.try_decimals() {
+                Ok(Ok(d)) if d <= u32::MAX as u64 => d as u32,
+                _ => return None,
+            };
+            Some(RawAnswer {
+                price: price.to_u128().and_then(|p| i128::try_from(p).ok()),
+                decimals: dec,
+                timestamp: ts,
+            })
+        }
+    }
+}
+
+fn kind_of(source: &Source) -> u32 {
+    match source {
+        Source::Sep40(_) => KIND_SEP40,
+        Source::Chainlink(_) => KIND_CHAINLINK,
+        Source::RedStone => KIND_REDSTONE,
+    }
+}
+
+/// Read one feed and run the per-source checks. A failing call (contract error, trap, wrong
+/// return type, not a contract) becomes `Missing`. NOT caught (the whole invocation fails): an
+/// oracle that exhausts the transaction budget, or whose instance/code has been archived. Use
+/// `remove_feed` for those.
 fn read_feed(env: &Env, feed: &Feed, config: &AssetConfig, now: u64) -> SourceReading {
     let mut r = SourceReading {
         oracle: feed.oracle.clone(),
+        kind: kind_of(&feed.source),
         status: SourceStatus::Missing,
         raw_price: 0,
         price: 0,
         timestamp: 0,
     };
-    let client = Sep40Client::new(env, &feed.oracle);
-    let data = match client.try_lastprice(&feed.asset) {
-        Ok(Ok(Some(d))) => d,
+    let raw = match fetch(env, feed) {
+        Some(a) if a.decimals <= 38 => a,
         _ => return r,
     };
-    let dec = match client.try_decimals() {
-        Ok(Ok(d)) if d <= 38 => d,
-        _ => return r,
-    };
-    r.raw_price = data.price;
+    r.raw_price = raw.price.unwrap_or(0);
     r.timestamp = if feed.timestamp_ms {
-        data.timestamp / 1000
+        raw.timestamp / 1000
     } else {
-        data.timestamp
+        raw.timestamp
     };
     if r.timestamp > now.saturating_add(MAX_FUTURE_SKEW_SECS) {
         r.status = SourceStatus::FutureTimestamp;
@@ -561,11 +689,14 @@ fn read_feed(env: &Env, feed: &Feed, config: &AssetConfig, now: u64) -> SourceRe
         r.status = SourceStatus::Stale;
         return r;
     }
-    if data.price <= 0 {
-        r.status = SourceStatus::Invalid;
-        return r;
-    }
-    match scale(data.price, dec, config.decimals) {
+    let price = match raw.price {
+        Some(p) if p > 0 => p,
+        _ => {
+            r.status = SourceStatus::Invalid;
+            return r;
+        }
+    };
+    match scale(price, raw.decimals, config.decimals) {
         Some(p) if p > 0 => {
             r.price = p;
             r.status = SourceStatus::Used;

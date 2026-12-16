@@ -54,7 +54,7 @@ proptest! {
                 .set_price(&MAsset::Other(Symbol::new(&env, "XLM")), price, &(NOW - age));
             cfg_feeds.push_back(Feed {
                 oracle: id,
-                asset: Asset::Other(Symbol::new(&env, "XLM")),
+                source: Source::Sep40(Asset::Other(Symbol::new(&env, "XLM"))),
                 timestamp_ms: false,
             });
         }

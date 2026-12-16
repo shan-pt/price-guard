@@ -1,0 +1,17 @@
+[package]
+name = "mock-redstone"
+description = "TEST/DEMO ONLY: RedStone per-asset price feed look-alike (read_price_and_timestamp) whose value an admin can set."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }

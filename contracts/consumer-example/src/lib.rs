@@ -102,7 +102,7 @@ mod test {
     extern crate std;
     use super::*;
     use mock_oracle::{Asset as MAsset, MockOracle, MockOracleClient};
-    use price_guard::{Asset, AssetConfig, Feed, PriceGuard, PriceGuardClient as Guard};
+    use price_guard::{Asset, AssetConfig, Feed, PriceGuard, PriceGuardClient as Guard, Source};
     use soroban_sdk::{testutils::Address as _, testutils::Ledger as _, vec, Env};
 
     fn setup(price_b: i128) -> (Env, LendingExampleClient<'static>, Guard<'static>) {
@@ -127,7 +127,7 @@ mod test {
         let guard = Guard::new(&env, &gid);
         let feed = |o: Address| Feed {
             oracle: o,
-            asset: Asset::Other(xlm.clone()),
+            source: Source::Sep40(Asset::Other(xlm.clone())),
             timestamp_ms: false,
         };
         guard.set_asset(

@@ -16,4 +16,6 @@ soroban-sdk = { workspace = true }
 [dev-dependencies]
 soroban-sdk = { workspace = true, features = ["testutils"] }
 mock-oracle = { path = "../mock-oracle" }
+mock-chainlink = { path = "../mock-chainlink" }
+mock-redstone = { path = "../mock-redstone" }
 proptest = "=1.12.0"
