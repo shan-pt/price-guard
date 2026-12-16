@@ -57,12 +57,20 @@ export function Ruler({ rows, decimals, rules, name, usd }: Props) {
         <text className="medianLabel" x={x(median)} y={AXIS_Y - 46} textAnchor="middle">
           median {usd(toBig(median), decimals)}
         </text>
-        <text className="bandLabel" x={x(lo)} y={AXIS_Y + 58} textAnchor="middle">
-          {usd(toBig(lo), decimals)}
-        </text>
-        <text className="bandLabel" x={x(hi)} y={AXIS_Y + 58} textAnchor="middle">
-          {usd(toBig(hi), decimals)}
-        </text>
+        {x(hi) - x(lo) >= 190 ? (
+          <>
+            <text className="bandLabel" x={x(lo)} y={AXIS_Y + 58} textAnchor="middle">
+              {usd(toBig(lo), decimals)}
+            </text>
+            <text className="bandLabel" x={x(hi)} y={AXIS_Y + 58} textAnchor="middle">
+              {usd(toBig(hi), decimals)}
+            </text>
+          </>
+        ) : (
+          <text className="bandLabel" x={x(median)} y={AXIS_Y + 58} textAnchor="middle">
+            band ±{(rules.maxDeviationBps / 100).toLocaleString("en-US")} %
+          </text>
+        )}
         {pts.map((r, i) => {
           const cy = AXIS_Y + (i - (pts.length - 1) / 2) * 14;
           return (
