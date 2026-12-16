@@ -1,14 +1,31 @@
-# Explainer video
+# Videos
 
-`price-guard-explainer.mp4` — 75 s, 1920×1080, 30 fps, captions burnt in, **no audio** (add a voice-over or music if you like).
+## `price-guard-demo.mp4`: narrated demo
 
-It is a **concept explainer only**: 8 slides (problem → how it works → example → read paths → integration → safety).
-The example slide uses made-up numbers and says so on screen. It shows **no on-chain results**; the live testnet
-demo is recorded separately by the owner (see `../DEMO_SCRIPT.md`).
+2:38 · 1920×1080 · 30 fps · male voice-over · captions burnt in.
+Scenes: problem → three oracle "languages" → how Price Guard works → **live testnet readings** → attack simulation
+(on-chain refusal) → one-call integration → prior art → quality → end.
 
-Re-render after editing `src/slides.html` (needs Node, the Playwright package and ffmpeg on the machine):
+Every on-chain number in it is real, from the 2026-12-16 testnet deploy (README "Testnet deployment"):
+the three live BTC readings and the median $43,806.50, the `max_borrow` result $30,664.55, and refusal tx `90729a86…2fead`.
+The attack scene uses the **demo mocks** (`BTC_DEMO`), and the video labels them that way on screen.
+
+Voice: [Piper](https://github.com/rhasspy/piper) text-to-speech (`piper-tts` from PyPI, MIT) with the
+**LibriTTS "high" voice, speaker 288**. LibriTTS is licensed **CC BY 4.0** (http://www.openslr.org/60/),
+which allows commercial use with attribution. The attribution is also shown on the end screen.
+
+Re-make it (needs Node + the Playwright package, ffmpeg, Python + `piper-tts`, and the voice file
+`en-us-libritts-high.onnx` from the Piper v0.0.2 GitHub release):
 
 ```bash
-node video/src/render.mjs --preview   # writes video/preview-s*.png to check frames
-node video/src/render.mjs             # writes video/price-guard-explainer.mp4
+python3 video/demo-src/tts.py /path/to/en-us-libritts-high.onnx /tmp/pg-audio          # voice + timeline.json
+node video/demo-src/render-demo.mjs /tmp/pg-audio /tmp/prev.mp4 --preview /tmp/prev   # check stills
+node video/demo-src/render-demo.mjs /tmp/pg-audio video/price-guard-demo.mp4          # full render (~4 min)
 ```
+
+The script is in `demo-src/narration.json` (spoken text and captions) and the visuals are in `demo-src/scenes.html`.
+
+## `price-guard-explainer.mp4`: older silent concept explainer
+
+75 s, no audio, made before the multi-oracle version (it describes SEP-40 only). Kept for reference.
+Re-render: `node video/src/render.mjs`.

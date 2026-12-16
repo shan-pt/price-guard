@@ -7,3 +7,4 @@ dist/
 test_snapshots/
 video/src/.build/
 video/preview-*.png
+video/.demo-build/

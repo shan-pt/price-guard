@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Price Guard demo scenes</title>
+<style>
+  :root { --bg:#0b1220; --bg2:#0f1a2e; --panel:#15223a; --line:#24365a; --ink:#eef2f7; --mute:#8ea0ba;
+          --ok:#3fd08f; --bad:#ff6470; --warn:#f5bb4a; --acc:#7aa7ff; --refl:#b48cff; --cl:#4f8bff; --rs:#ff7a59; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { width:1920px; height:1080px; overflow:hidden; color:var(--ink);
+    background: radial-gradient(1400px 900px at 75% 10%, #17284a 0%, var(--bg) 60%);
+    font-family:"DejaVu Sans","Liberation Sans",Arial,sans-serif; }
+  .scene { display:none; position:absolute; inset:0; padding:90px 130px 200px; }
+  .scene.on { display:block; }
+  .tag { font-size:28px; letter-spacing:5px; text-transform:uppercase; color:var(--acc); }
+  h1 { font-size:132px; letter-spacing:-3px; line-height:1; }
+  h2 { font-size:62px; letter-spacing:-1px; margin:14px 0 40px; }
+  .mute { color:var(--mute); } .ok { color:var(--ok); } .bad { color:var(--bad); } .warn { color:var(--warn); }
+  code, .mono { font-family:"DejaVu Sans Mono",monospace; }
+  .card { background:var(--panel); border:2px solid var(--line); border-radius:24px; padding:30px 36px; }
+  .abs { position:absolute; }
+  .cap { position:absolute; left:0; right:0; bottom:0; height:150px; background:rgba(3,7,15,.82);
+    display:flex; align-items:center; justify-content:center; padding:0 140px; text-align:center;
+    font-size:38px; line-height:1.3; border-top:2px solid #1b2a46; }
+  #fade { position:absolute; inset:0; background:#000; pointer-events:none; }
+  .pill { display:inline-block; padding:8px 22px; border-radius:999px; font-size:26px; border:2px solid currentColor; }
+  .dot { position:absolute; width:18px; height:18px; border-radius:50%; margin:-9px 0 0 -9px; }
+  /* title */
+  #title .shield { position:absolute; right:190px; top:170px; }
+  /* problem */
+  .big { font-size:44px; line-height:1.35; }
+  /* languages */
+  .lang { position:absolute; top:300px; width:520px; height:430px; }
+  .lang h3 { font-size:44px; margin-bottom:6px; }
+  .lang .k { font-size:24px; letter-spacing:3px; text-transform:uppercase; margin-bottom:22px; }
+  .lang pre { font-family:"DejaVu Sans Mono",monospace; font-size:25px; line-height:1.5; color:#d7e3ff;
+    background:#0c1628; border-radius:14px; padding:18px 20px; white-space:pre; }
+  .lang .facts { font-size:28px; margin-top:22px; line-height:1.55; color:var(--mute); }
+  .lang .facts b { color:var(--ink); font-weight:normal; }
+  /* how */
+  .src { position:absolute; left:130px; width:300px; padding:22px 26px; font-size:32px; }
+  .guard { position:absolute; left:600px; top:280px; width:760px; height:440px; border-color:var(--acc); }
+  .guard .t { font-size:40px; margin-bottom:24px; color:var(--acc); white-space:nowrap; }
+  .step { font-size:30px; white-space:nowrap; line-height:1.35; padding:14px 0; border-top:2px solid var(--line); }
+  .step b { color:var(--acc); font-weight:normal; display:inline-block; width:46px; }
+  .out { position:absolute; left:1450px; width:340px; padding:26px 28px; font-size:34px; }
+  /* live */
+  table { border-collapse:collapse; width:100%; font-size:33px; }
+  th { color:var(--mute); font-weight:normal; font-size:24px; letter-spacing:2px; text-transform:uppercase; text-align:left; padding:12px 18px; }
+  td { padding:20px 18px; border-top:2px solid var(--line); }
+  td.num { font-family:"DejaVu Sans Mono",monospace; }
+  .livedot { display:inline-block; width:22px; height:22px; border-radius:50%; background:var(--bad); margin-right:14px; vertical-align:middle; }
+  /* attack */
+  .bar { position:absolute; bottom:300px; width:250px; border-radius:16px 16px 0 0; }
+  .barlab { position:absolute; width:330px; text-align:center; font-size:30px; }
+  .stamp { position:absolute; left:1120px; top:330px; width:640px; padding:34px; border:6px solid var(--bad); border-radius:24px;
+    color:var(--bad); text-align:center; background:rgba(255,100,112,.08); }
+  .stamp .s1 { font-size:76px; font-weight:bold; letter-spacing:6px; }
+  .stamp .s2 { font-size:32px; margin-top:14px; color:var(--ink); }
+  /* consumer */
+  .code { font-family:"DejaVu Sans Mono",monospace; font-size:27px; line-height:1.55; white-space:pre; color:#d7e3ff; }
+  .code .kw { color:#c792ea; } .code .fn { color:#82aaff; } .code .er { color:var(--bad); } .code .cm { color:#6b7d99; }
+  .code .hl { background:rgba(122,167,255,.18); border-radius:6px; }
+  /* compare */
+  .col { position:absolute; top:290px; width:520px; height:470px; }
+  .col h3 { font-size:42px; margin-bottom:6px; }
+  .col .k { font-size:24px; color:var(--mute); margin-bottom:24px; }
+  .col li { font-size:30px; line-height:1.4; margin:0 0 16px 32px; }
+  /* quality */
+  .stat { font-size:200px; font-weight:bold; letter-spacing:-6px; color:var(--ok); line-height:1; }
+  .qi { font-size:40px; line-height:1.6; }
+</style>
+</head>
+<body>
+
+<!-- 1 TITLE -->
+<section class="scene" id="title">
+  <div style="margin-top:150px" class="tag" data-in="0">Soroban · testnet</div>
+  <h1 style="margin-top:30px" data-in="0" data-d="0.15">Price Guard</h1>
+  <p style="font-size:48px;margin-top:36px;max-width:1000px;line-height:1.35" class="mute" data-in="0" data-d="0.4">One safe price from many oracles, or a clear refusal.</p>
+  <svg class="shield" width="520" height="600" viewBox="0 0 520 600">
+    <path id="shieldPath" d="M260 40 L470 120 L470 300 C470 430 380 520 260 565 C140 520 50 430 50 300 L50 120 Z"
+      fill="rgba(122,167,255,.08)" stroke="#7aa7ff" stroke-width="10" stroke-linejoin="round"/>
+    <path id="tick" d="M165 305 L235 375 L365 235" fill="none" stroke="#3fd08f" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <div class="dot" id="td0" style="background:var(--refl)"></div>
+  <div class="dot" id="td1" style="background:var(--cl)"></div>
+  <div class="dot" id="td2" style="background:var(--rs)"></div>
+</section>
+
+<!-- 2 PROBLEM -->
+<section class="scene" id="problem">
+  <div class="tag" data-in="0">The problem</div>
+  <h2 data-in="0" data-d="0.1">Money moves on one price</h2>
+  <div class="card abs" id="app" style="left:130px;top:360px;width:560px;height:330px" data-in="0" data-d="0.2">
+    <div style="font-size:30px" class="mute">Lending app</div>
+    <div style="font-size:54px;margin-top:14px">Borrow · Liquidate</div>
+    <div class="big warn" id="appWarn" style="margin-top:22px;font-size:28px;line-height:1.4">⚠ lends too much<br>⚠ unfair liquidations</div>
+  </div>
+  <div class="card abs" id="orc" style="left:1230px;top:360px;width:560px;height:330px" data-in="1">
+    <div style="font-size:30px" class="mute">Oracle</div>
+    <div style="font-size:54px;margin-top:14px">Price feed</div>
+    <div style="margin-top:26px;font-size:32px" id="orcBad" class="bad">stale? · broken? · manipulated?</div>
+  </div>
+  <div class="abs mono" id="priceMsg" style="font-size:38px;top:452px;left:730px;width:480px;text-align:center;white-space:nowrap;color:var(--ok)">1 BTC = $43,000</div>
+  <div class="abs" style="left:720px;top:535px;width:480px;height:4px;background:var(--line)" data-in="1"></div>
+</section>
+
+<!-- 3 LANGUAGES -->
+<section class="scene" id="languages">
+  <div class="tag" data-in="0">Stellar oracles today</div>
+  <h2 data-in="0" data-d="0.1">Three oracles, three different languages</h2>
+  <div class="card lang" id="L0" style="left:130px;border-color:var(--refl)" data-in="1">
+    <h3 style="color:var(--refl)">Reflector</h3><div class="k mute">SEP-40 standard</div>
+<pre>lastprice(asset)
+ → { price: i128,
+     timestamp }</pre>
+    <div class="facts"><b>14</b> decimals · time in <b>seconds</b></div>
+  </div>
+  <div class="card lang" id="L1" style="left:700px;border-color:var(--cl)" data-in="2">
+    <h3 style="color:var(--cl)">Chainlink</h3><div class="k mute">Data Feeds proxy</div>
+<pre>latest_round(id, 18)
+ → { answer: I256,
+     round_id, timestamp }</pre>
+    <div class="facts"><b>18</b> decimals · time in <b>seconds</b></div>
+  </div>
+  <div class="card lang" id="L2" style="left:1270px;border-color:var(--rs)" data-in="3">
+    <h3 style="color:var(--rs)">RedStone</h3><div class="k mute">price feed</div>
+<pre>read_price_and_timestamp()
+ → (U256, u64)</pre>
+    <div class="facts"><b>8</b> decimals · time in <b>milliseconds</b></div>
+  </div>
+  <div class="abs" id="trustOne" style="left:130px;top:770px;font-size:36px">
+    <span class="pill" style="color:var(--warn)">Most apps</span>&nbsp;&nbsp;pick <b>one</b> oracle and trust it.
+  </div>
+</section>
+
+<!-- 4 HOW -->
+<section class="scene" id="how">
+  <div class="tag" data-in="0">How Price Guard works</div>
+  <div class="card src" style="top:300px;border-color:var(--refl)" data-in="0"><span style="color:var(--refl)">●</span> Reflector</div>
+  <div class="card src" style="top:480px;border-color:var(--cl)" data-in="0" data-d="0.15"><span style="color:var(--cl)">●</span> Chainlink</div>
+  <div class="card src" style="top:660px;border-color:var(--rs)" data-in="0" data-d="0.3"><span style="color:var(--rs)">●</span> RedStone</div>
+  <div class="card guard" data-in="0" data-d="0.2">
+    <div class="t">🛡 Price Guard <span class="mute" style="font-size:26px">· one shared contract</span></div>
+    <div class="step" data-in="0" data-d="0.8"><b>1</b>Read each oracle in its own format</div>
+    <div class="step" data-in="1"><b>2</b>One scale · drop old, broken, future</div>
+    <div class="step" data-in="2"><b>3</b>Quorum: at least <span class="warn">2 of 3</span> fresh</div>
+    <div class="step" data-in="3"><b>4</b>Median · do the sources agree?</div>
+  </div>
+  <div class="card out" style="top:300px;border-color:var(--ok)" data-in="4"><span class="ok">✔ Safe price</span><div class="mute" style="font-size:26px;margin-top:8px">median, sources used</div></div>
+  <div class="card out" style="top:560px;border-color:var(--bad)" data-in="4" data-d="0.4"><span class="bad">✖ Refused</span><div class="mute" style="font-size:26px;margin-top:8px">+ reason, public event</div></div>
+</section>
+
+<!-- 5 LIVE -->
+<section class="scene" id="live">
+  <div class="tag" data-in="0"><span class="livedot" id="liveDot"></span>Live · Stellar testnet · 16 Dec 2026, 20:49 UTC</div>
+  <h2 data-in="0" data-d="0.1">Real BTC price from three real oracles</h2>
+  <table>
+    <tr data-in="0" data-d="0.3"><th>Oracle</th><th>Interface</th><th>Raw answer</th><th>Normalised</th><th>Status</th></tr>
+    <tr data-in="1"><td><span style="color:var(--refl)">●</span> Reflector</td><td class="mute">SEP-40</td><td class="num mute">4375576639411707175</td><td class="num">$43,755.77</td><td class="ok">Used</td></tr>
+    <tr data-in="2"><td><span style="color:var(--cl)">●</span> Chainlink</td><td class="mute">latest_round</td><td class="num mute">43806500000000000000000</td><td class="num">$43,806.50</td><td class="ok">Used</td></tr>
+    <tr data-in="3"><td><span style="color:var(--rs)">●</span> RedStone</td><td class="mute">read_price…</td><td class="num mute">4385480000000</td><td class="num">$43,854.80</td><td class="ok">Used</td></tr>
+  </table>
+  <div class="card abs" style="left:130px;top:720px;width:1660px;border-color:var(--ok);display:flex;align-items:center;gap:50px" data-in="4">
+    <div class="mono" style="font-size:30px" class="mute">price("BTC_LIVE") →</div>
+    <div class="mono ok" style="font-size:64px" id="liveNum">$43,806.50</div>
+    <div style="font-size:30px" class="mute">median · sources_used: <span class="ok">3</span></div>
+  </div>
+  <div class="abs mono mute" style="left:130px;top:870px;font-size:22px" data-in="4" data-d="0.4">guard CDTXCVJ6PLZ2OIHHXACURBQXH746CQVNNZAL4HVMUYGSARWAMLI62FKT · testnet prices, not market prices</div>
+</section>
+
+<!-- 6 ATTACK -->
+<section class="scene" id="attack">
+  <div class="tag" data-in="0">Attack simulation · BTC_DEMO · demo oracles (test mocks) on testnet</div>
+  <h2 data-in="0" data-d="0.1">One oracle goes crazy</h2>
+  <div class="bar" id="b0" style="left:180px;background:var(--refl)"></div>
+  <div class="bar" id="b1" style="left:480px;background:var(--cl)"></div>
+  <div class="bar" id="b2" style="left:780px;background:var(--rs)"></div>
+  <div class="barlab" id="bl0" style="left:140px">SEP-40<br><span class="mono">$86,400</span></div>
+  <div class="barlab" id="bl1" style="left:440px">Chainlink-style<br><span class="mono" id="b1v">$86,410</span></div>
+  <div class="barlab" id="bl2" style="left:740px">RedStone-style<br><span class="mono">$86,390</span></div>
+  <div class="stamp" data-in="2">
+    <div class="s1">REFUSED</div>
+    <div class="s2">reason: <b>Deviation</b><br>fresh_sources: 3 · outliers: 1</div>
+  </div>
+  <div class="card abs" style="left:1120px;top:660px;width:640px;font-size:26px;line-height:1.5" data-in="3">
+    <span class="ok">✔ On-chain event</span> <span class="mono">PriceRejected</span><br>
+    <span class="mono mute">tx 90729a86…c3a801fc2ead</span><br>
+    <span class="mute">stellar.expert/explorer/testnet</span>
+  </div>
+</section>
+
+<!-- 7 CONSUMER -->
+<section class="scene" id="consumer">
+  <div class="tag" data-in="0">Integration</div>
+  <h2 data-in="0" data-d="0.1">One call from any Soroban app</h2>
+  <div class="card abs" style="left:130px;top:280px;width:1060px;height:420px" data-in="1">
+<div class="code"><span class="cm">// consumer-example/src/lib.rs · max_borrow()</span>
+<span class="kw">let</span> p = <span class="kw">match</span> <span class="hl" id="hl1"><span class="fn">PriceGuardClient</span>::new(&env, &guard)
+          .<span class="fn">try_price</span>(&asset_id)</span> {
+    Ok(Ok(p)) => p,
+    _ => <span class="kw">return</span> <span class="er" id="hl2">Err(ConsumerError::PriceRefused)</span>,
+};
+<span class="cm">// then: collateral × price × LTV, with checked math</span></div>
+  </div>
+  <div class="card abs" style="left:1250px;top:280px;width:540px;border-color:var(--ok)" data-in="2">
+    <div class="mute" style="font-size:26px">Live on testnet</div>
+    <div class="mono" style="font-size:28px;margin-top:10px">max_borrow(BTC_LIVE,<br>&nbsp;1 BTC, 70%)</div>
+    <div class="mono ok" style="font-size:58px;margin-top:16px">$30,664.55</div>
+  </div>
+  <div class="card abs" style="left:1250px;top:600px;width:540px;border-color:var(--bad)" data-in="3">
+    <div class="mute" style="font-size:26px">Guard refuses →</div>
+    <div class="mono bad" style="font-size:36px;margin-top:10px">PriceRefused ✖</div>
+    <div class="mute" style="font-size:24px;margin-top:6px">no loan on a bad price</div>
+  </div>
+</section>
+
+<!-- 8 COMPARE -->
+<section class="scene" id="compare">
+  <div class="tag" data-in="0">Prior art, honestly</div>
+  <h2 data-in="0" data-d="0.1">How Price Guard is different</h2>
+  <div class="card col" style="left:130px" data-in="1">
+    <h3>safe-oracle</h3><div class="k">Rust library, inside each app</div>
+    <ul><li>Reflector feed (+ optional 2nd)</li><li>Deep checks: liquidity, auto circuit breaker</li></ul>
+  </div>
+  <div class="card col" style="left:700px" data-in="2">
+    <h3>Alula oracle</h3><div class="k">inside Alula's lending markets</div>
+    <ul><li>Median of SEP-40 sources</li><li>Chainlink/RedStone via adapter contracts</li><li>Circuit breaker</li></ul>
+  </div>
+  <div class="card col" style="left:1270px;border-color:var(--acc);border-width:4px" data-in="3">
+    <h3 style="color:var(--acc)">Price Guard</h3><div class="k">shared contract, any app</div>
+    <ul><li><b>3 formats</b> read directly</li><li><b>Quorum</b>: N of M must agree</li><li><b>Public reason</b> for every refusal</li></ul>
+  </div>
+</section>
+
+<!-- 9 QUALITY -->
+<section class="scene" id="quality">
+  <div class="tag" data-in="0">Quality</div>
+  <div style="display:flex;gap:90px;align-items:center;margin-top:120px">
+    <div data-in="0" data-d="0.1"><div class="stat" id="testNum">59</div><div style="font-size:40px" class="mute">tests passing</div></div>
+    <div class="qi">
+      <div data-in="0" data-d="0.6"><span class="ok">✔</span> unit + property-based tests</div>
+      <div data-in="0" data-d="1.0"><span class="ok">✔</span> mixed-oracle tests (3 formats)</div>
+      <div data-in="0" data-d="1.4"><span class="ok">✔</span> clippy -D warnings · checked math</div>
+      <div data-in="1"><span class="ok">✔</span> honest limits in <span class="mono">SECURITY.md</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 END -->
+<section class="scene" id="end">
+  <h1 style="margin-top:220px" data-in="0">Price Guard</h1>
+  <p style="font-size:50px;margin-top:30px" class="mute" data-in="0" data-d="0.3">One price you can trust, or a clear no.</p>
+  <div class="mono mute" style="font-size:24px;margin-top:80px" data-in="0" data-d="0.6">Stellar testnet · price-guard CDTXCVJ6PLZ2OIHHXACURBQXH746CQVNNZAL4HVMUYGSARWAMLI62FKT</div>
+  <div class="mute" style="font-size:22px;margin-top:20px" data-in="0" data-d="0.8">Open source (Apache-2.0) · testnet only · not audited · Voice: Piper TTS, LibriTTS voice (CC BY 4.0)</div>
+</section>
+
+<div class="cap" id="cap"></div>
+<div id="fade"></div>
+
+<script>
+const clamp = x => Math.max(0, Math.min(1, x));
+const ease = x => 1 - Math.pow(1 - clamp(x), 3);
+let TL = null;
+window.setTimeline = tl => { TL = tl; };
+
+function lerp(a, b, x) { return a + (b - a) * x; }
+
+window.show = (id, t) => {
+  const sc = TL.find(s => s.id === id);
+  document.querySelectorAll('.scene').forEach(s => s.classList.toggle('on', s.id === id));
+  const root = document.getElementById(id);
+  const at = i => (sc.lines[i] ? sc.lines[i].start : 0);
+  // generic reveals
+  root.querySelectorAll('[data-in]').forEach(el => {
+    const t0 = at(+el.dataset.in) + (+el.dataset.d || 0);
+    const p = ease((t - t0) / 0.6);
+    el.style.opacity = p;
+    el.style.transform = `translateY(${(1 - p) * 28}px)`;
+  });
+  // caption: current line (kept until the next one starts)
+  let cap = '';
+  sc.lines.forEach(l => { if (t >= l.start - 0.05) cap = l.cap; });
+  document.getElementById('cap').textContent = cap;
+  // fade in/out
+  const f = Math.max(clamp(1 - t / 0.35), clamp((t - (sc.dur - 0.35)) / 0.35));
+  document.getElementById('fade').style.opacity = f;
+  (hooks[id] || (() => {}))(t, at, sc);
+};
+
+const hooks = {
+  title(t) {
+    const sp = document.getElementById('shieldPath'); const L = sp.getTotalLength();
+    sp.style.strokeDasharray = L; sp.style.strokeDashoffset = L * (1 - ease((t - 0.3) / 1.6));
+    const tk = document.getElementById('tick'); const L2 = tk.getTotalLength();
+    tk.style.strokeDasharray = L2; tk.style.strokeDashoffset = L2 * (1 - ease((t - 2.6) / 0.8));
+    // three oracle dots fly into the shield
+    const starts = [[1000, 260], [1100, 560], [1000, 860]]; const end = [1210 + 260, 170 + 300];
+    starts.forEach((s, i) => {
+      const p = ease((t - 1.2 - i * 0.25) / 1.2); const d = document.getElementById('td' + i);
+      d.style.left = lerp(s[0], end[0], p) + 'px'; d.style.top = lerp(s[1], end[1], p) + 'px';
+      d.style.opacity = clamp((t - 1.0 - i * 0.25) / 0.3) * (1 - clamp((p - 0.85) / 0.15));
+    });
+  },
+  problem(t, at) {
+    const m = document.getElementById('priceMsg');
+    const p = clamp((t - at(0) - 0.6) / 2.4);
+    m.style.opacity = clamp((t - at(0) - 0.4) / 0.4);
+    m.style.left = lerp(1230, 720, ease(p)) + 'px';
+    const bad = ease((t - at(2)) / 0.5);
+    const orc = document.getElementById('orc');
+    orc.style.borderColor = bad > 0.5 ? 'var(--bad)' : 'var(--line)';
+    const shake = t > at(2) && t < at(2) + 1.2 ? Math.sin(t * 60) * 8 * (1 - (t - at(2)) / 1.2) : 0;
+    orc.style.marginLeft = shake + 'px';
+    document.getElementById('orcBad').style.opacity = bad;
+    m.style.color = bad > 0.5 ? 'var(--bad)' : 'var(--ok)';
+    m.textContent = bad > 0.5 ? '1 BTC = $120,000 ?!' : '1 BTC = $43,000';
+    document.getElementById('appWarn').style.opacity = ease((t - at(2) - 1.6) / 0.6);
+    document.getElementById('app').style.borderColor = t > at(2) + 1.6 ? 'var(--warn)' : 'var(--line)';
+  },
+  languages(t, at) {
+    const one = ease((t - at(4)) / 0.6);
+    document.getElementById('trustOne').style.opacity = one;
+    document.getElementById('L1').style.filter = `grayscale(${one}) brightness(${1 - 0.55 * one})`;
+    document.getElementById('L2').style.filter = `grayscale(${one}) brightness(${1 - 0.55 * one})`;
+  },
+  how(t, at) {
+    // data dots flowing from the three oracles into the guard
+    const root = document.getElementById('how');
+    root.querySelectorAll('.flow').forEach(d => d.remove());
+    const ys = [345, 525, 705], cols = ['var(--refl)', 'var(--cl)', 'var(--rs)'];
+    if (t > at(0) + 0.8) ys.forEach((y, i) => {
+      for (let k = 0; k < 3; k++) {
+        const ph = ((t * 0.55 + k / 3 + i * 0.13) % 1);
+        const d = document.createElement('div'); d.className = 'dot flow';
+        d.style.background = cols[i]; d.style.left = lerp(440, 590, ph) + 'px';
+        d.style.top = lerp(y, 530, ph) + 'px'; d.style.opacity = Math.sin(ph * Math.PI);
+        root.appendChild(d);
+      }
+    });
+  },
+  live(t) {
+    document.getElementById('liveDot').style.opacity = 0.4 + 0.6 * Math.abs(Math.sin(t * 2.5));
+  },
+  attack(t, at) {
+    const H = v => (v / 120000) * 520;              // bar height for a price
+    const jump = ease((t - at(1) - 0.2) / 1.0);
+    const h0 = H(86400) * ease((t - at(0)) / 0.8);
+    document.getElementById('b0').style.height = h0 + 'px';
+    document.getElementById('b2').style.height = H(86390) * ease((t - at(0) - 0.2) / 0.8) + 'px';
+    const v1 = lerp(86410, 120000, jump);
+    document.getElementById('b1').style.height = H(v1) * ease((t - at(0) - 0.1) / 0.8) + 'px';
+    document.getElementById('b1').style.background = jump > 0.3 ? 'var(--bad)' : 'var(--cl)';
+    document.getElementById('b1v').textContent = '$' + Math.round(v1).toLocaleString('en-US');
+    document.getElementById('b1v').className = 'mono' + (jump > 0.3 ? ' bad' : '');
+    ['bl0', 'bl1', 'bl2'].forEach((id, i) => {
+      const el = document.getElementById(id);
+      const h = [h0, H(v1), H(86390)][i];
+      el.style.bottom = (300 - 90) + 'px'; el.style.top = 'auto'; el.style.position = 'absolute';
+      el.style.top = (1080 - 300 + 14) + 'px';
+      el.style.opacity = ease((t - at(0)) / 0.6);
+    });
+  },
+  consumer(t, at) {
+    const a = ease((t - at(1)) / 0.5) * (1 - ease((t - at(3)) / 0.5));
+    document.getElementById('hl1').style.background = `rgba(122,167,255,${0.25 * a})`;
+    const b = ease((t - at(3)) / 0.5);
+    document.getElementById('hl2').style.background = `rgba(255,100,112,${0.25 * b})`;
+  },
+  quality(t, at) {
+    const n = Math.round(59 * ease((t - at(0) - 0.1) / 1.4));
+    document.getElementById('testNum').textContent = n;
+  },
+};
+</script>
+</body>
+</html>

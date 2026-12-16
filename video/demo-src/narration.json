@@ -1,0 +1,59 @@
+{
+  "voice": "Piper LibriTTS (high), speaker 288 — CC BY 4.0 (LibriTTS, openslr.org/60)",
+  "scenes": [
+    {"id": "title", "lines": [
+      {"say": "This is Price Guard. One safe price from many oracles, built on Stellar.", "cap": "This is Price Guard: one safe price from many oracles, built on Stellar."}
+    ]},
+    {"id": "problem", "lines": [
+      {"say": "Every lending app needs a price. For example, one Bitcoin equals forty three thousand dollars.", "cap": "Every lending app needs a price. For example: 1 BTC = $43,000."},
+      {"say": "That price comes from an oracle.", "cap": "That price comes from an oracle."},
+      {"say": "If the oracle is stale, broken, or manipulated, the app can lend too much, or liquidate people unfairly.", "cap": "If the oracle is stale, broken or manipulated, the app can lend too much, or liquidate people unfairly."}
+    ]},
+    {"id": "languages", "lines": [
+      {"say": "On Stellar, the big oracles do not even speak the same language.", "cap": "On Stellar, the big oracles don't even speak the same language."},
+      {"say": "Reflector uses the SEP forty standard.", "cap": "Reflector uses the SEP-40 standard."},
+      {"say": "Chainlink uses its own round format, with a two hundred fifty six bit answer.", "cap": "Chainlink uses its own round format, with a 256-bit answer."},
+      {"say": "RedStone uses another format, with timestamps in milliseconds.", "cap": "RedStone uses another format, with timestamps in milliseconds."},
+      {"say": "So most apps pick one oracle, and simply trust it.", "cap": "So most apps pick one oracle, and simply trust it."}
+    ]},
+    {"id": "how", "lines": [
+      {"say": "Price Guard is one shared contract that reads all three, each in its own format.", "cap": "Price Guard is one shared contract that reads all three, each in its own format."},
+      {"say": "It converts every answer to one scale, and drops prices that are old, broken, or from the future.", "cap": "It converts every answer to one scale, and drops prices that are old, broken or from the future."},
+      {"say": "It needs a quorum, for example two out of three.", "cap": "It needs a quorum, for example 2 out of 3."},
+      {"say": "Then it takes the median, and checks that the sources agree.", "cap": "Then it takes the median, and checks that the sources agree."},
+      {"say": "The result is one safe price, or a clear refusal, with a reason.", "cap": "The result is one safe price, or a clear refusal with a reason."}
+    ]},
+    {"id": "live", "lines": [
+      {"say": "This is live, on the Stellar test network.", "cap": "This is live on the Stellar test network."},
+      {"say": "Reflector says forty three thousand, seven hundred fifty five dollars.", "cap": "Reflector says $43,755.77."},
+      {"say": "Chainlink says forty three thousand, eight hundred and six.", "cap": "Chainlink says $43,806.50."},
+      {"say": "RedStone says forty three thousand, eight hundred fifty four.", "cap": "RedStone says $43,854.80."},
+      {"say": "Price Guard returns the median, forty three thousand, eight hundred and six dollars, from three sources.", "cap": "Price Guard returns the median: $43,806.50, from 3 sources."}
+    ]},
+    {"id": "attack", "lines": [
+      {"say": "Now, let's simulate an attack, on our demo asset.", "cap": "Now, let's simulate an attack on our demo asset."},
+      {"say": "One oracle suddenly reports one hundred twenty thousand dollars. The other two still say about eighty six thousand.", "cap": "One oracle suddenly reports $120,000. The other two still say about $86,400."},
+      {"say": "Price Guard refuses. The reason is deviation. Three fresh sources, one outlier.", "cap": "Price Guard refuses. Reason: deviation. 3 fresh sources, 1 outlier."},
+      {"say": "And the refusal is written on chain, so anyone can check it.", "cap": "And the refusal is written on-chain, so anyone can check it."}
+    ]},
+    {"id": "consumer", "lines": [
+      {"say": "For an app, it is just one call.", "cap": "For an app, it's just one call."},
+      {"say": "Our example lending contract asks Price Guard for the price.", "cap": "Our example lending contract asks Price Guard for the price."},
+      {"say": "With one Bitcoin as collateral, at seventy percent, it allows a loan of thirty thousand, six hundred sixty four dollars.", "cap": "With 1 BTC as collateral at 70%, it allows a loan of $30,664.55."},
+      {"say": "If Price Guard refuses, the loan is refused too.", "cap": "If Price Guard refuses, the loan is refused too."}
+    ]},
+    {"id": "compare", "lines": [
+      {"say": "Other projects help too.", "cap": "Other projects help too."},
+      {"say": "Safe oracle protects one Reflector feed, inside each app, with deep checks.", "cap": "safe-oracle protects one Reflector feed inside each app, with deep checks."},
+      {"say": "Alula combines oracles for its own markets, through adapter contracts.", "cap": "Alula combines oracles for its own markets, through adapter contracts."},
+      {"say": "Price Guard is a shared contract any app can call. It reads three oracle formats directly, requires a quorum, and explains every refusal in public.", "cap": "Price Guard is a shared contract any app can call. It reads 3 oracle formats directly, requires a quorum, and explains every refusal in public."}
+    ]},
+    {"id": "quality", "lines": [
+      {"say": "It has fifty nine passing tests, including property tests, and mixed oracle tests.", "cap": "It has 59 passing tests, including property tests and mixed-oracle tests."},
+      {"say": "And its limits are written down, honestly, in the security file.", "cap": "And its limits are written down honestly in SECURITY.md."}
+    ]},
+    {"id": "end", "lines": [
+      {"say": "Price Guard. One price you can trust, or a clear no.", "cap": "Price Guard: one price you can trust, or a clear no."}
+    ]}
+  ]
+}
