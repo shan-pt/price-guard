@@ -120,16 +120,49 @@ npm run demo
 
 ## Testnet deployment
 
-_Not deployed yet._ The contract IDs and transaction hashes will be added here after the owner's testnet deploy.
-No IDs in this repository are invented.
+Deployed on **Stellar testnet** on 2026-12-16 (stellar-cli 30.0.1, burner test-only account). All IDs are public;
+they are also in [`deployments/testnet.env`](deployments/testnet.env).
+
+| Contract | ID |
+|---|---|
+| **price-guard** | [`CDTXCVJ6PLZ2OIHHXACURBQXH746CQVNNZAL4HVMUYGSARWAMLI62FKT`](https://lab.stellar.org/r/testnet/contract/CDTXCVJ6PLZ2OIHHXACURBQXH746CQVNNZAL4HVMUYGSARWAMLI62FKT) |
+| consumer-example | [`CCCJRGRRBQEZWLAO73PJ3SIAIP7PSD7ITDPP7WEYYCAIJMJBSZIZQHDY`](https://lab.stellar.org/r/testnet/contract/CCCJRGRRBQEZWLAO73PJ3SIAIP7PSD7ITDPP7WEYYCAIJMJBSZIZQHDY) |
+| mock SEP-40 (DEMO ONLY) | `CAHYE3WV6TW6YJ5BIP2H7XC2OOSJCGPYSFGULVA2JMRM57UQ6SZPYRPV` |
+| mock Chainlink-style (DEMO ONLY) | `CDUBRXQDHEPTLTHD52HG2BRWLR4ZQNRFN5QCJ667ZKYDOOD3PAQ5A2EO` |
+| mock RedStone-style (DEMO ONLY) | `CBMG2TJXPCPNYCF6RZ7WHAQSQJREH6JTPNNFPECLICDHNL7SXESH7YNH` |
+
+**`BTC_LIVE` uses three real testnet oracles, each through its own interface.** First reading after deploy
+(`inspect`, 2026-12-16 ~20:49 UTC):
+
+| Oracle | Interface | Raw answer | Normalised (7 dp) | Reported at (UTC) | Status |
+|---|---|---|---|---|---|
+| Reflector external CEX/DEX `CCYOZJCO…RN63` | SEP-40 `lastprice(Other("BTC"))`, 14 dp | `4375576639411707175` | **$43,755.77** | 20:45:00 | Used |
+| Chainlink proxy `CBUF6IAD…K6O4`, BTC/USD `01a0b4d9…` | `latest_round(id, 18)`, `I256` | `43806500000000000000000` | **$43,806.50** | 19:49:44 | Used |
+| RedStone BTC feed `CA4ANRUJ…PC3L` | `read_price_and_timestamp()`, `U256`, 8 dp, ms | `4385480000000` | **$43,854.80** | 20:04:10 | Used |
+
+`price("BTC_LIVE")` → **$43,806.50** (the median), `sources_used: 3`. The three sources were within about 0.12 % of
+each other. `max_age_secs` for `BTC_LIVE` is 5,400 s, because the Chainlink testnet feed updated about once an hour.
+These are testnet prices, so they are not market prices.
+
+The example lending app on the live feed: `max_borrow(BTC_LIVE, 1 BTC, 70 % LTV)` → **$30,664.55**.
+
+**Refusal, recorded on-chain:** the Chainlink-style demo mock was set to $120,000 while the other two said
+$86,400 / $86,390. `check(BTC_DEMO)` returned `Rejected { reason: 4 (Deviation), fresh_sources: 3, outliers: 1 }`
+and emitted a `rejected` event:
+[tx 90729a86…2fead](https://stellar.expert/explorer/testnet/tx/90729a86c9c5b26f7124e384078c6d2e8c309a9fc38882860280c3a801fc2ead).
+`price(BTC_DEMO)` failed with `Error(Contract, #4)` until the mock was set back.
+
+Deployment transactions (selection): config `BTC_DEMO`
+[a90e24ff…0712](https://stellar.expert/explorer/testnet/tx/a90e24ff3021f7d0e3d2d061e8c1580c72fdc0ffaa432a2699f3aa56d5250712),
+config `BTC_LIVE`
+[ab57d3fd…a7a](https://stellar.expert/explorer/testnet/tx/ab57d3fd7a36f43a7ebbd84f51c427f9e9be77a39d511f8bd7810691ed0e3a7a).
 
 ## What is real and what is mocked
 
 - **Real:** the contract logic and all 59 tests (unit, property-based with `proptest`, mixed-interface, consumer
   integration). They run against the real Soroban host in `cargo test`. The wasm builds with `stellar contract build`.
-- **Real testnet feed IDs** from the official docs are wired into `scripts/deploy.sh` as the `BTC_LIVE` asset:
-  Reflector external CEX/DEX `CCYOZJCO…RN63` (SEP-40), the Chainlink proxy `CBUF6IAD…K6O4` with BTC/USD
-  `data_id 01a0b4d9…`, and the RedStone BTC/USD feed `CA4ANRUJ…PC3L`. The real readings will appear here after the deploy.
+- **Real testnet oracles:** `BTC_LIVE` reads Reflector (SEP-40), Chainlink and RedStone on testnet. It's deployed, and
+  the readings are listed in "Testnet deployment" above.
 - **Mocked:** in tests and in the `BTC_DEMO` asset, the three oracles are look-alike mocks (one per interface), so we
   can show stale, jumping and failing feeds on demand. The deploy script never mixes mocks with real feeds.
 

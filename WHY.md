@@ -53,7 +53,7 @@ everyone else, and the three can be combined.
 
 | # | Difference | Why it matters | Proof |
 |---|---|---|---|
-| 1 | **Three oracle interfaces natively in one contract** (`Source::Sep40 / Chainlink / RedStone`) | No extra adapter contracts to deploy, trust, keep alive and audit. Each one-hop adapter is another failure point | `contracts/price-guard/src/lib.rs` → `fetch()`; test `three_interfaces_agree_gives_median` |
+| 1 | **Three oracle interfaces natively in one contract** (`Source::Sep40 / Chainlink / RedStone`) | No extra adapter contracts to deploy, trust, keep alive and audit. Each one-hop adapter is another failure point | `contracts/price-guard/src/lib.rs` → `fetch()`; test `three_interfaces_agree_gives_median`; **live on testnet** (README "Testnet deployment") |
 | 2 | **Quorum: N of M sources must be fresh** | With 1 of 3 sources alive, "median of what's left" means trusting a single oracle again. Price Guard refuses (`NotEnoughSources`) | `chainlink_outage_is_missing_and_others_still_work`, `stale_chainlink_and_stale_redstone_are_dropped` |
 | 3 | **Unit and type safety across providers**: 14 / 18 / 8 decimals, seconds vs ms, `i128` / `I256` / `U256` | The classic integration bug is a wrong unit. A wrong setting **fails safe** (the source is refused, not trusted) | `redstone_with_wrong_unit_flag_fails_safe`, `chainlink_answer_too_big_for_i128_is_invalid`, `redstone_price_too_big_for_i128_is_invalid` |
 | 4 | **A broken or misconfigured oracle can't break the guard** | Every call is `try_`, so errors, wrong interfaces and unknown feed IDs become `Missing` | `wrong_interface_for_a_contract_is_missing_not_a_crash`, `chainlink_unknown_feed_id_is_missing` |
@@ -78,14 +78,16 @@ Each row is a test in `contracts/price-guard/src/test_multi.rs`.
   previous price (Alula and `safe-oracle` have one). We have a manual pause and `remove_feed`.
 - Pyth, Band and DIA interfaces are not supported yet. The `Source` enum is built to add them.
 - Testnet only, not audited. Admin is a single key (use a multisig in production).
-- Real-feed status: the testnet IDs are wired into `scripts/deploy.sh` (`BTC_LIVE`). The live readings are
-  shown in the demo video and listed in README "Testnet deployment" once deployed. **We don't fake
-  on-chain results.**
+- Testnet prices aren't market prices. The live deployment (README "Testnet deployment") shows real
+  testnet readings with their timestamps, and the Chainlink testnet feed updated about once an hour.
+  **We don't fake on-chain results.**
 
 ## 6. Verify it in 2 minutes
 
 ```bash
 cargo test                 # 59 tests, no network needed
+# live, read-only (any testnet account as --source-account):
+stellar contract invoke --network testnet --send=no --id CDTXCVJ6PLZ2OIHHXACURBQXH746CQVNNZAL4HVMUYGSARWAMLI62FKT -- inspect --asset_id BTC_LIVE
 stellar contract build     # builds the wasm (stellar-cli 30.0.1)
 grep -n "fn fetch" -A50 contracts/price-guard/src/lib.rs   # the three interfaces
 ```
@@ -109,6 +111,7 @@ key_features:
   - typed errors + on-chain rejected events + per-source inspect()
   - read-only dashboard
 tests: 59 passing (cargo test)
+testnet_deployment: price-guard CDTXCVJ6PLZ2OIHHXACURBQXH746CQVNNZAL4HVMUYGSARWAMLI62FKT (BTC_LIVE = real Reflector + Chainlink + RedStone)
 prior_art_acknowledged: [safe-oracle (crates.io), Alula aggregated oracle]
 not_included: [liquidity checks, automatic circuit breaker, Pyth/Band/DIA interfaces, audit]
 evidence:

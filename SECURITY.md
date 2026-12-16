@@ -42,9 +42,9 @@ Status: prototype, **testnet only, not audited.** Do not use it with real funds.
    RedStone `package_timestamp` is milliseconds (so `timestamp_ms: true`).
 7. **Mock oracles** (`contracts/mock-oracle`, `mock-chainlink`, `mock-redstone`) are admin-settable on purpose.
    They are for tests and the demo only, and are never mixed with real feeds in one asset.
-8. **Wasm builds** (`stellar contract build`, stellar-cli 30.0.1, 2026-12-16), but it's **not deployed yet**. The owner
-   deploys with `scripts/deploy.sh`. The stellar-cli JSON for the new `Source` enum (`{"Sep40":{"Other":"BTC"}}`,
-   `{"Chainlink":"<64 hex>"}`, `"RedStone"`) is checked on the first deploy.
+8. **Deployed on testnet** on 2026-12-16 with a fresh test-only account (README "Testnet deployment"). The admin is
+   that single test key. Testnet price feeds can lag: the Chainlink testnet feed updated about hourly, so
+   `BTC_LIVE` uses `max_age_secs = 5400`. Use much shorter ages on mainnet.
 9. **Interfaces are copied, not imported.** The Chainlink and RedStone read functions are declared in `lib.rs` from
    their public source (chainlink-stellar `data_feeds_proxy.rs`, RedStone `stellar-connector`). If a provider
    changes its interface, the guard sees `Missing` (fails safe) until the declaration is updated.
