@@ -1,0 +1,21 @@
+Source: https://developers.stellar.org/docs/data/oracles/oracle-providers
+Fetched: 2026-12-16.
+NOTE: read through a page summarizer. Before deploy, check each ID against the provider's own docs.
+Timestamp unit: NOT stated on this page for any provider -> check Reflector docs (https://reflector.network/docs).
+
+Reflector Network — interface: SEP-40 compatible
+  Testnet, Stellar DEX:               CAVLP5DH2GJPZMVO7IJY4CVOD5MWEFTJFVPD2YY2FQXOQHRGHK4D6HLP
+  Testnet, external CEXs & DEXs:      CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63
+  Testnet, fiat exchange rates:       CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W
+RedStone — SEP-40 aggregate is mainnet only; testnet uses per-asset MultiFeed via adapter
+  Testnet multi-feed adapter:         CBIHT4HVRIT5OMVLSXZ44J2ZAXYBDDGOSCN3LTN2DOC6SWHDS5IP6BK3
+  Testnet BTC/USD:                    CA4ANRUJLWRNEY6JT46LP2O7YM2R7HJWYWWIQUPW3WQEYXTV7GHIPC3L
+  Testnet ETH/USD:                    CBCT7A5D5SBYUNXYD223N7ODZGENYJPEK32XNVWM3DJ4YFIWQGZUHWIM
+Band — interface not stated
+  Testnet:                            CBRV5ZEQSSCQ4FFO64OF46I3UASBVEJNE5C2MCFWVIXL4Z7DMD7PJJMF
+DIA — interface not stated
+  Testnet:                            CAEDPEZDRCEJCF73ASC5JGNKCIJDV2QJQSW6DJ6B74MYALBNKCJ5IFP4
+Pyth — pull model, on-chain verification
+  Testnet verifier:                   CAYFT5JE3UQTKT4Q6ZOZK4FXVYVT6RE3MFC7STA4UB6WAEGBT65MRU52
+Chainlink — NOT SEP-40: latest_round(data_id, decimals), get_round(...) -> round_id, answer, timestamp
+  Testnet Data Feeds proxy:           CBUF6IADAWPWIDWRTHJNINKXHG2UTIQ6TU2F2HRAXWAI7OT3KJPKK6O4
