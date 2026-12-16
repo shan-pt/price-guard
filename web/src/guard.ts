@@ -50,7 +50,7 @@ export interface Config {
 const SIM_SOURCE = Keypair.random().publicKey();
 
 async function simulate(cfg: Config, method: string, args: xdr.ScVal[]): Promise<unknown> {
-  const server = new rpc.Server(cfg.rpcUrl, { allowHttp: cfg.rpcUrl.startsWith("http://localhost") });
+  const server = new rpc.Server(cfg.rpcUrl, { allowHttp: /^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(cfg.rpcUrl) });
   const tx = new TransactionBuilder(new Account(SIM_SOURCE, "0"), {
     fee: BASE_FEE,
     networkPassphrase: cfg.passphrase,
@@ -116,7 +116,7 @@ export interface RejectedEvent {
 /** Most recent `guard/rejected` events (only those sent as real transactions are on-chain).
  *  getEvents reads forward from startLedger, so page through to the end and keep the newest. */
 export async function recentRejections(cfg: Config, keep = 50): Promise<RejectedEvent[]> {
-  const server = new rpc.Server(cfg.rpcUrl, { allowHttp: cfg.rpcUrl.startsWith("http://localhost") });
+  const server = new rpc.Server(cfg.rpcUrl, { allowHttp: /^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(cfg.rpcUrl) });
   const latest = await server.getLatestLedger();
   const filters: rpc.Api.EventFilter[] = [
     {
@@ -125,11 +125,14 @@ export async function recentRejections(cfg: Config, keep = 50): Promise<Rejected
       topics: [[sym("guard").toXDR("base64"), sym("rejected").toXDR("base64"), "*"]],
     },
   ];
+  // The RPC scans a limited ledger window per request, so a page can be empty (or short) while newer events
+  // still exist. Keep paging until the cursor has reached the latest ledger. Cursor = TOID: ledger << 32.
+  const cursorLedger = (c: string) => Number(BigInt(c.split("-")[0]) >> 32n);
   let all: rpc.Api.EventResponse[] = [];
   let res = await server.getEvents({ startLedger: Math.max(1, latest.sequence - 17_280), filters, limit: 200 });
-  for (let page = 0; page < 20; page++) {
+  for (let page = 0; page < 40; page++) {
     all = all.concat(res.events).slice(-keep);
-    if (res.events.length < 200) break;
+    if (!res.cursor || cursorLedger(res.cursor) >= res.latestLedger) break;
     res = await server.getEvents({ cursor: res.cursor, filters, limit: 200 });
   }
   return all

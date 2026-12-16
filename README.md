@@ -97,26 +97,52 @@ scripts/              deploy.sh, refresh-mocks.sh (testnet only)
 
 ## How to run
 
-Requirements: Rust (≥ 1.91), Node ≥ 22.12. To build the wasm and deploy you also need `stellar-cli` 30.0.1 and the
-`wasm32v1-none` target (see the official Stellar docs). `stellar contract build` was verified on 2026-12-16.
+**One command** (needs only Node ≥ 22.12, with no wallet, no keys and no `.env`):
 
 ```bash
-# 1. contract tests (no network needed): 59 tests
-cargo test
-stellar contract build        # wasm for all 5 contracts
-
-# 2. dashboard (reads a deployed guard; set web/.env first, see web/.env.example)
-npm run demo
+npm run demo        # installs web/ deps (no install scripts) and opens the dashboard at http://localhost:5173
 ```
 
-Testnet deployment (burner identity only):
+The dashboard reads the **deployed testnet contract** read-only, through RPC simulation. Pick `BTC_LIVE` (real Reflector +
+Chainlink + RedStone) or `BTC_DEMO` (demo mocks). It shows every source, its interface, the verdict, and the
+recent on-chain refusals with explorer links.
+
+Contracts (needs Rust ≥ 1.91; for the wasm also `stellar-cli` 30.0.1 and the `wasm32v1-none` target):
 
 ```bash
-stellar keys generate pg-burner --network testnet --fund   # fresh burner, Friendbot-funded
+cargo test                    # 59 tests, no network needed
+stellar contract build        # wasm for all 5 contracts
+```
+
+Verify on-chain yourself (read-only; any testnet account works as `--source-account`):
+
+```bash
+stellar contract invoke --network testnet --source-account <your-testnet-identity> --send=no \
+  --id CDTXCVJ6PLZ2OIHHXACURBQXH746CQVNNZAL4HVMUYGSARWAMLI62FKT -- inspect --asset_id BTC_LIVE
+```
+
+### Environment variables (no secrets anywhere)
+
+| Where | Variable | Default | Notes |
+|---|---|---|---|
+| `web/.env` (optional) | `VITE_RPC_URL` | `https://soroban-testnet.stellar.org` | public RPC, no key (it ends up in the browser) |
+| | `VITE_NETWORK_PASSPHRASE` | testnet | |
+| | `VITE_GUARD_ID` | the deployed guard above | |
+| | `VITE_ASSETS` | `BTC_LIVE,BTC_DEMO` | |
+| `.env` (only to deploy your own copy) | `STELLAR_ACCOUNT` | `pg-burner` | the **name** of a stellar-cli identity, never a secret key |
+| | `STELLAR_RPC_URL`, `STELLAR_NETWORK_PASSPHRASE` | testnet | deploy refuses non-testnet |
+| | `LIVE`, `LIVE_MAX_AGE_SECS`, oracle IDs | see `.env.example` | real feed IDs have built-in defaults |
+
+Deploy your own copy (testnet, fresh burner identity only):
+
+```bash
+stellar keys generate pg-burner --network testnet --fund   # key stays inside stellar-cli; you never paste it
 cp .env.example .env                                        # holds the identity NAME, no secret
 scripts/deploy.sh                                           # builds, deploys, configures, writes web/.env
 npm run demo
 ```
+
+The dashboard is a static Vite site (`web/`), so it can also be hosted, for example on Vercel with root directory `web`.
 
 ## Testnet deployment
 

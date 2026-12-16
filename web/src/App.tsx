@@ -15,12 +15,15 @@ import {
 } from "./guard";
 
 const env = import.meta.env;
+// Defaults = the public testnet deployment (README "Testnet deployment"), so the dashboard works with no
+// .env at all (local `npm run demo` or a static host such as Vercel). These are public IDs, not secrets.
+const TESTNET_GUARD = "CDTXCVJ6PLZ2OIHHXACURBQXH746CQVNNZAL4HVMUYGSARWAMLI62FKT";
 const cfg: Config = {
-  rpcUrl: env.VITE_RPC_URL ?? "",
-  passphrase: env.VITE_NETWORK_PASSPHRASE ?? Networks.TESTNET,
-  guardId: env.VITE_GUARD_ID ?? "",
+  rpcUrl: env.VITE_RPC_URL || "https://soroban-testnet.stellar.org",
+  passphrase: env.VITE_NETWORK_PASSPHRASE || Networks.TESTNET,
+  guardId: env.VITE_GUARD_ID || TESTNET_GUARD,
 };
-const assets: string[] = (env.VITE_ASSETS ?? "BTC_DEMO")
+const assets: string[] = (env.VITE_ASSETS || "BTC_LIVE,BTC_DEMO")
   .split(",")
   .map((s: string) => s.trim())
   .filter(Boolean);
@@ -29,7 +32,7 @@ const configured = cfg.rpcUrl !== "" && /^C[A-Z2-7]{55}$/.test(cfg.guardId);
 const short = (a: string) => (a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a);
 
 export function App() {
-  const [asset, setAsset] = useState(assets[0] ?? "BTC_DEMO");
+  const [asset, setAsset] = useState(assets[0] ?? "BTC_LIVE");
   const [rows, setRows] = useState<SourceReading[] | null>(null);
   const [result, setResult] = useState<CheckResult | null>(null);
   const [events, setEvents] = useState<RejectedEvent[]>([]);
@@ -100,6 +103,14 @@ export function App() {
         </button>
       </div>
 
+      <p className="muted">
+        {asset === "BTC_LIVE"
+          ? "BTC_LIVE reads the real testnet oracles: Reflector (SEP-40), Chainlink and RedStone, each in its own interface. Testnet prices are not market prices."
+          : asset === "BTC_DEMO"
+            ? "BTC_DEMO uses three demo mock oracles (one per interface) for the refusal demo. They are only refreshed while recording, so if they're older than 1 hour the guard refuses them as Stale. That is the guard working."
+            : ""}
+      </p>
+
       {error && <p className="bad">Error: {error}</p>}
 
       {result && (
@@ -160,7 +171,9 @@ export function App() {
           {events.map((e) => (
             <li key={e.txHash + e.ledger}>
               {e.time} · {e.asset} · {REASONS[e.reason] ?? e.reason} · ledger {e.ledger} ·{" "}
-              <code>{short(e.txHash)}</code>
+              <a href={`https://stellar.expert/explorer/testnet/tx/${e.txHash}`} target="_blank" rel="noreferrer">
+                <code>{short(e.txHash)}</code>
+              </a>
             </li>
           ))}
         </ul>
