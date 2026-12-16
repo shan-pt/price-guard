@@ -105,6 +105,26 @@ export async function check(cfg: Config, asset: string): Promise<CheckResult> {
   };
 }
 
+export interface AssetRules {
+  maxAgeSecs: number;
+  maxDeviationBps: number;
+  minSources: number;
+  dropOutliers: boolean;
+  feeds: number;
+}
+
+/** The asset's configuration (quorum, max age, allowed deviation), read with `get_asset`. */
+export async function getAsset(cfg: Config, asset: string): Promise<AssetRules> {
+  const c = (await simulate(cfg, "get_asset", [sym(asset)])) as Record<string, unknown>;
+  return {
+    maxAgeSecs: Number(c.max_age_secs),
+    maxDeviationBps: Number(c.max_deviation_bps),
+    minSources: Number(c.min_sources),
+    dropOutliers: Boolean(c.drop_outliers),
+    feeds: (c.feeds as unknown[]).length,
+  };
+}
+
 export interface RejectedEvent {
   ledger: number;
   time: string;

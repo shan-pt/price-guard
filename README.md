@@ -142,7 +142,9 @@ scripts/deploy.sh                                           # builds, deploys, c
 npm run demo
 ```
 
-The dashboard is a static Vite site (`web/`), so it can also be hosted, for example on Vercel with root directory `web`.
+**Live dashboard:** _link added after the owner's Vercel deploy._ It's a static Vite site (`web/`). On Vercel: import the
+repo, set Root Directory = `web`, and leave everything else at the defaults. No environment variables are needed (optional: `VITE_REPO_URL` for
+the footer link).
 
 ## Testnet deployment
 
