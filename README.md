@@ -6,7 +6,7 @@ own interface) into one quorum-checked price you can act on, or a clear, public 
 > **How it compares:** [WHY.md](WHY.md) has a 2-minute comparison with existing projects (`safe-oracle`, Alula),
 > with a proof (test name) for every claim.
 
-Stellar testnet only.
+**[Live dashboard](https://price-guard-wine.vercel.app/) · [Demo video (2:38)](https://youtu.be/d196XmT6ZEA)** · Stellar testnet only.
 
 ## Problem
 
@@ -142,7 +142,7 @@ scripts/deploy.sh                                           # builds, deploys, c
 npm run demo
 ```
 
-**Live dashboard:** _link added after the owner's Vercel deploy._ It's a static Vite site (`web/`). On Vercel: import the
+**Live dashboard:** https://price-guard-wine.vercel.app/ · Demo video: https://youtu.be/d196XmT6ZEA. It's a static Vite site (`web/`). On Vercel: import the
 repo, set Root Directory = `web`, and leave everything else at the defaults. No environment variables are needed (optional: `VITE_REPO_URL` for
 the footer link).
 
